@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axiosClient from "@/utils/axios";
 import { useUser } from "@/hooks/useUser";
 import { deriveStreakStatus } from "@/lib/streakStatus";
+import { persisted } from "@/lib/persistedQuery";
 
 async function fetchStreak() {
   const res = await axiosClient.get("/streaks");
@@ -16,7 +17,7 @@ export function useStreak(options = {}) {
 
   const query = useQuery({
     queryKey: ["streak"],
-    queryFn: fetchStreak,
+    ...persisted(user?.id ? `streak:${user.id}` : null, fetchStreak),
     enabled,
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,

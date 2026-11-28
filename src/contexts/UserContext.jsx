@@ -180,6 +180,19 @@ export function UserProvider({ children }) {
     setRevalidating(false);
   }, [applyUser]);
 
+  /** Merge a saved change into the user and the local cache right away. */
+  const updateUser = useCallback(
+    (patch) => {
+      setUser((prev) => {
+        if (!prev) return prev;
+        const next = { ...prev, ...patch };
+        writeCachedUser(next);
+        return next;
+      });
+    },
+    [],
+  );
+
   const value = useMemo(
     () => ({
       user,
@@ -190,6 +203,7 @@ export function UserProvider({ children }) {
       register,
       logout,
       refetch: fetchSession,
+      updateUser,
     }),
     [
       user,
@@ -200,6 +214,7 @@ export function UserProvider({ children }) {
       register,
       logout,
       fetchSession,
+      updateUser,
     ],
   );
 

@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
 } from "react";
@@ -31,7 +32,8 @@ export function SoundPreferencesProvider({ children }) {
     setVolumePreviewActiveState(active);
   }, []);
 
-  useEffect(() => {
+  // Before paint, so sound UI never shows defaults first.
+  useLayoutEffect(() => {
     setPrefs(readSoundPreferences());
     setLoaded(true);
   }, []);

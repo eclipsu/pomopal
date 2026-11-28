@@ -78,6 +78,7 @@ import {
   showSystemNotification,
 } from "@/lib/focusNudges";
 import { useQueryClient } from "@tanstack/react-query";
+import { readCached, writeCached } from "@/lib/persistedQuery";
 import { prefetchAudioSelection } from "@/lib/audioCache";
 
 function sessionSoundSnapshot(selection, fallback = {}) {
@@ -186,21 +187,62 @@ function useTimer() {
   };
 }
 
+/** Timer lengths: the signed-in user's (cached locally), or a guest's saved ones. */
+function readTimerDefaults(user) {
+  if (user) {
+    return {
+      pomodoro: user.pomodoro_minutes || 25,
+      shortBreak: user.short_break_minutes || 5,
+      longBreak: user.long_break_minutes || 15,
+      longBreakInterval:
+        user.long_break_interval || readLongBreakInterval() || DEFAULT_LONG_BREAK_INTERVAL,
+    };
+  }
+  const fallback = {
+    pomodoro: 25,
+    shortBreak: 5,
+    longBreak: 15,
+    longBreakInterval: DEFAULT_LONG_BREAK_INTERVAL,
+  };
+  if (typeof window === "undefined") return fallback;
+  try {
+    const parsed = JSON.parse(localStorage.getItem("pomodoroSettings") || "null");
+    if (!parsed) return fallback;
+    return {
+      pomodoro: parsed.pomodoro || 25,
+      shortBreak: parsed.shortBreak || 5,
+      longBreak: parsed.longBreak || 15,
+      longBreakInterval: parsed.longBreakInterval || DEFAULT_LONG_BREAK_INTERVAL,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+const sameDefaults = (a, b) =>
+  a.pomodoro === b.pomodoro &&
+  a.shortBreak === b.shortBreak &&
+  a.longBreak === b.longBreak &&
+  a.longBreakInterval === b.longBreakInterval;
+
+const todayKey = (userId) => `today-sessions:${userId}:${new Date().toDateString()}`;
+
 export default function Home() {
+  // The server can't see this device's saved settings, so the timer renders
+  // only once we're in the browser: first paint already shows your values,
+  // never the defaults. (Before paint: useLayoutEffect.)
+  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => setReady(true), []);
+  if (!ready) return <div className="h-dvh" aria-hidden />;
   return <HomeContent />;
 }
 
 function HomeContent() {
-  const { user } = useUser();
+  const { user, updateUser } = useUser();
   const [selected, setSelected] = useState(0);
-  const [defaults, setDefaults] = useState({
-    pomodoro: 25,
-    shortBreak: 5,
-    longBreak: 10,
-    longBreakInterval: DEFAULT_LONG_BREAK_INTERVAL,
-  });
-  const [cycleCount, setCycleCount] = useState(0);
-  const [timerStylePref, setTimerStylePrefState] = useState("digital");
+  const [defaults, setDefaults] = useState(() => readTimerDefaults(user));
+  const [cycleCount, setCycleCount] = useState(() => readCycleCount());
+  const [timerStylePref, setTimerStylePrefState] = useState(() => readUiPreferences().timerStyle);
   const queryClient = useQueryClient();
   const [openSettings, setOpenSettings] = useState(false);
   const [showStats, setShowStats] = useState(false);
@@ -210,13 +252,15 @@ function HomeContent() {
   const [showSwitchDialog, setShowSwitchDialog] = useState(false);
   const [pendingSelected, setPendingSelected] = useState(null);
   const [sessionName, setSessionName] = useState("Untitled Session");
-  const [namedSessions, setNamedSessions] = useState([]);
+  const [namedSessions, setNamedSessions] = useState(() =>
+    user?.id ? readCached(todayKey(user.id)) ?? [] : [],
+  );
   const [autoStartBreaks, setAutoStartBreaks] = useState(false);
   const [alarmPlaying, setAlarmPlaying] = useState(false);
-  const [hideChromeWhileFocusing, setHideChromeWhileFocusingState] = useState(
-    false,
+  const [hideChromeWhileFocusing, setHideChromeWhileFocusingState] = useState(() =>
+    Boolean(readUiPreferences().hideChromeWhileFocusing),
   );
-  const [hideFooter, setHideFooterState] = useState(false);
+  const [hideFooter, setHideFooterState] = useState(() => Boolean(readUiPreferences().hideFooter));
   const alarmRevokeRef = useRef(null);
   const alarmStopTimerRef = useRef(null);
   const homeMountedRef = useRef(true);
@@ -228,14 +272,6 @@ function HomeContent() {
   const longBreakRef = useRef();
   const longBreakIntervalRef = useRef();
   const alarmRef = useRef();
-
-  useLayoutEffect(() => {
-    const prefs = readUiPreferences();
-    setHideChromeWhileFocusingState(Boolean(prefs.hideChromeWhileFocusing));
-    setHideFooterState(Boolean(prefs.hideFooter));
-    setTimerStylePrefState(prefs.timerStyle);
-    setCycleCount(readCycleCount());
-  }, []);
 
   const setTimerStylePref = useCallback((style) => {
     setTimerStylePrefState(style);
@@ -418,7 +454,8 @@ function HomeContent() {
             session_name: s.session_name || "Untitled Session",
             started_at: s.started_at,
           }));
-        setNamedSessions(rows);
+        writeCached(todayKey(user.id), rows);
+        setNamedSessions((prev) => (JSON.stringify(prev) === JSON.stringify(rows) ? prev : rows));
       } catch (err) {
         console.error("Failed to load sessions:", err?.response?.data ?? err);
       }
@@ -490,35 +527,14 @@ function HomeContent() {
   // Phones dim and lock mid-pomodoro otherwise.
   useWakeLock(ticking);
 
+  // The cached user is revalidated in the background; adopt its settings
+  // only when they actually changed.
   useEffect(() => {
-    if (user) {
-      setDefaults({
-        pomodoro: user.pomodoro_minutes || 25,
-        shortBreak: user.short_break_minutes || 5,
-        longBreak: user.long_break_minutes || 15,
-        longBreakInterval:
-          user.long_break_interval ||
-          readLongBreakInterval() ||
-          DEFAULT_LONG_BREAK_INTERVAL,
-      });
-    } else {
-      const stored = localStorage.getItem("pomodoroSettings");
-      if (stored) {
-        try {
-          const parsed = JSON.parse(stored);
-          setDefaults({
-            pomodoro: parsed.pomodoro || 25,
-            shortBreak: parsed.shortBreak || 5,
-            longBreak: parsed.longBreak || 15,
-            longBreakInterval:
-              parsed.longBreakInterval || DEFAULT_LONG_BREAK_INTERVAL,
-          });
-        } catch {}
-      }
-    }
+    const next = readTimerDefaults(user);
+    setDefaults((prev) => (sameDefaults(prev, next) ? prev : next));
   }, [user]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const recovered = recoverSession();
     if (!recovered) return;
     setSelected(recovered.mode);
@@ -866,6 +882,13 @@ function HomeContent() {
         ...("long_break_interval" in user ? { long_break_interval: intervalVal } : {}),
       });
       writeLongBreakInterval(intervalVal);
+      // Keep the locally cached user in step so the next open starts right.
+      updateUser?.({
+        pomodoro_minutes: pomodoroVal,
+        short_break_minutes: shortVal,
+        long_break_minutes: longVal,
+        ...("long_break_interval" in user ? { long_break_interval: intervalVal } : {}),
+      });
     } else {
       localStorage.setItem(
         "pomodoroSettings",
@@ -1022,7 +1045,8 @@ function HomeContent() {
   );
   const backgroundOverlayOpacity = spaceAppearance.backgroundOverlayOpacity ?? 0;
 
-  useEffect(() => {
+  // Before paint, so cached custom fonts start loading immediately.
+  useLayoutEffect(() => {
     if (!Array.isArray(customFonts)) return;
     for (const font of customFonts) {
       if (font?.family_name && font?.url) {

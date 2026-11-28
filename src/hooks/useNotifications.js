@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosClient from "@/utils/axios";
 import { useUser } from "@/hooks/useUser";
+import { persisted } from "@/lib/persistedQuery";
 
 function toItems(data) {
   if (Array.isArray(data)) return data;
@@ -23,10 +24,10 @@ export function useNotifications(options = {}) {
 
   const unreadQuery = useQuery({
     queryKey: ["notifications", "unread-count"],
-    queryFn: async () => {
+    ...persisted(user?.id ? `notif-unread:${user.id}` : null, async () => {
       const { data } = await axiosClient.get("/notifications/unread-count");
       return data.count ?? 0;
-    },
+    }),
     enabled,
     refetchInterval: 60_000,
     staleTime: 30_000,
