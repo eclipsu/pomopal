@@ -18,6 +18,27 @@ const processQueue = (error, token = null) => {
 const axiosClient = axios.create({
   headers: { "Content-Type": "application/json" },
   withCredentials: true,
+  // A JSON body that fails to parse (e.g. cut off mid-response) must be an
+  // error, not a raw string that crashes `.map`/`.filter` callers.
+  // Non-JSON responses (plain text) pass through untouched.
+  transformResponse: [
+    (data, headers) => {
+      if (typeof data !== "string" || data === "") return data;
+      const type = String(headers?.["content-type"] ?? "");
+      if (!type.includes("json")) {
+        try {
+          return JSON.parse(data);
+        } catch {
+          return data;
+        }
+      }
+      try {
+        return JSON.parse(data);
+      } catch (err) {
+        throw Object.assign(new SyntaxError("Malformed JSON response"), { cause: err });
+      }
+    },
+  ],
 });
 
 axiosClient.interceptors.request.use((config) => {

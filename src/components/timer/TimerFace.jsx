@@ -150,20 +150,20 @@ function GlassFace({ mins, secs, progress, ticking, remainingSeconds, textStyle,
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center" style={{ color }}>
-        <TimeText
-          mins={mins}
-          secs={secs}
-          className="tracking-normal"
+        <span
+          className="select-none tabular-nums"
           style={{
             ...textStyle,
-            fontSize: "clamp(2.75rem, 14vmin, 5.5rem)",
-            fontWeight: 300,
-            // The app font has no light weight; use the system face unless the space picked one.
-            fontFamily:
-              textStyle?.fontFamily ||
-              '-apple-system, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif',
+            // Sized to the ring (not the window) so the digits always sit inside it.
+            fontSize: `calc(${SVG_BOX} * ${String(mins).length > 2 ? 0.19 : 0.24})`,
+            letterSpacing: "-0.01em",
+            lineHeight: 1,
+            // Same Pomopal font as the rest of the app unless the space picked one.
+            fontFamily: textStyle?.fontFamily || "var(--font-pomopal), system-ui, sans-serif",
           }}
-        />
+        >
+          {mins}:{secs}
+        </span>
         <span
           className={`mt-1 flex h-5 items-center gap-1 text-sm tabular-nums transition-opacity ${
             ticking ? "opacity-60" : "opacity-40"

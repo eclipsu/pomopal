@@ -173,7 +173,7 @@ export default function PomodoroTimer({
 
         <div className="flex shrink-0 flex-col items-center gap-1.5 sm:gap-3">
           {timerStyle === "glass" ? (
-            <div className="mt-1 flex w-[min(68vmin,20rem)] items-center justify-between sm:mt-0">
+            <div className="mt-1 flex items-center justify-center gap-5 sm:mt-0 sm:gap-6">
               <GlassButton label="Cancel" onClick={onReset} disabled={!canReset} />
               <GlassButton
                 label={ticking ? "Pause" : hasStarted ? "Resume" : "Start"}
