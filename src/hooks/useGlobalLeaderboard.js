@@ -2,6 +2,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import axiosClient from "@/utils/axios";
+import { useUser } from "@/hooks/useUser";
+import { persisted } from "@/lib/persistedQuery";
+import { withPendingBoard } from "@/lib/optimisticFocus";
 
 /** @typedef {'week' | 'alltime'} GlobalLeaderboardPeriod */
 
@@ -15,17 +18,24 @@ async function fetchGlobalLeaderboard(period) {
 }
 
 /**
+ * Shows the last saved board instantly (per viewer, since the response
+ * appends "you"), then revalidates in the background.
+ *
  * @param {GlobalLeaderboardPeriod} period
  * @param {{ enabled?: boolean }} [options]
  */
 export function useGlobalLeaderboard(period = "week", options = {}) {
+  const { user } = useUser();
   const enabled = options.enabled ?? true;
+  const viewer = user?.id ?? "guest";
 
   return useQuery({
-    queryKey: ["leaderboard", "global", period],
-    queryFn: () => fetchGlobalLeaderboard(period),
+    queryKey: ["leaderboard", "global", period, viewer],
+    ...persisted(`leaderboard:${period}:${viewer}`, async () =>
+      withPendingBoard(await fetchGlobalLeaderboard(period), user?.id),
+    ),
     enabled,
-    staleTime: period === "week" ? 5 * 60 * 1000 : 60 * 1000,
+    staleTime: 60 * 1000,
     gcTime: 24 * 60 * 60 * 1000,
   });
 }

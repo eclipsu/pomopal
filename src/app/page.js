@@ -36,7 +36,11 @@ import {
   DEFAULT_ALARM_SRC,
   MAX_ALARM_SOUND_MS,
 } from "@/lib/playRingSound";
-import { useMarkFocusActivity, useMarkFocusTodayLocal } from "@/hooks/useMarkFocusActivity";
+import {
+  useMarkFocusActivity,
+  useMarkFocusTodayLocal,
+  useOptimisticFocus,
+} from "@/hooks/useMarkFocusActivity";
 import { usePresence } from "@/contexts/PresenceContext";
 import axiosClient from "../utils/axios";
 import {
@@ -317,6 +321,7 @@ function HomeContent() {
     recoverSession,
   } = useSession();
   const markFocusActivity = useMarkFocusActivity();
+  const creditFocusOptimistically = useOptimisticFocus();
   const markFocusTodayLocal = useMarkFocusTodayLocal();
   const { touchActive } = usePresence() ?? {};
   const { prefs: soundPrefs, loaded: soundPrefsLoaded, volumePreviewActive, setLivePlayback, updateBackground, updateRing } =
@@ -723,6 +728,7 @@ function HomeContent() {
     const snapSessionId = sessionId;
     const snapSelected = selected;
     const snapDefaults = { ...defaults };
+    const snapMinutes = Math.round((timerDuration || defaults.pomodoro * 60) / 60);
     const snapUser = user;
     const snapAutoStart = autoStartBreaks;
     const snapRing = soundPrefs.ring;
@@ -734,10 +740,23 @@ function HomeContent() {
 
       if (snapSessionId && !snapSessionId.startsWith("guest_") && snapUser?.id) {
         // Saved in the background (and retried if offline); failures toast from SessionSyncProvider.
+        // Show the credit in stats/leaderboard now; reconcile once the server confirms.
+        const settle =
+          snapSelected === 0
+            ? creditFocusOptimistically({
+                sessionId: snapSessionId,
+                user: snapUser,
+                minutes: snapMinutes,
+              })
+            : () => {};
         completeSession(snapSessionId, snapUser.id).then(() => {
+          settle();
           markFocusActivity();
           touchActive?.();
-        }, () => {});
+        }, () => {
+          settle();
+          markFocusActivity();
+        });
       }
       if (snapSelected === 0) {
         toast.success("Focus session complete", {
