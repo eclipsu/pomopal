@@ -10,6 +10,9 @@ import { useEffect, useRef, useState } from "react";
 
 const SVG_BOX = "min(68vmin, 20rem)";
 
+/** Timer digits default to Space Grotesk (self-hosted in app/layout.js). */
+const DEFAULT_TIMER_FONT = "var(--font-space-grotesk), system-ui, sans-serif";
+
 function clamp01(n) {
   if (!Number.isFinite(n)) return 1;
   return Math.min(1, Math.max(0, n));
@@ -64,7 +67,7 @@ function DigitalFace({ mins, secs, textStyle }) {
   return (
     <p
       className="m-0 max-w-full min-w-[7ch] select-none text-center font-bold tabular-nums tracking-normal sm:min-w-[9ch] md:min-w-[10ch]"
-      style={textStyle}
+      style={{ ...textStyle, fontFamily: textStyle?.fontFamily || DEFAULT_TIMER_FONT }}
     >
       {mins}:{secs}
     </p>
@@ -109,8 +112,8 @@ function GlassFace({ mins, secs, progress, ticking, remainingSeconds, textStyle,
             fontSize: `calc(${SVG_BOX} * ${String(mins).length > 2 ? 0.19 : 0.24})`,
             letterSpacing: "-0.01em",
             lineHeight: 1,
-            // Same Pomopal font as the rest of the app unless the space picked one.
-            fontFamily: textStyle?.fontFamily || "var(--font-pomopal), system-ui, sans-serif",
+            // Space Grotesk unless the space picked another font.
+            fontFamily: textStyle?.fontFamily || DEFAULT_TIMER_FONT,
           }}
         >
           {mins}:{secs}

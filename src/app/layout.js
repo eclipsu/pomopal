@@ -26,7 +26,7 @@ const pomopalFont = localFont({
 // downloads only when a timer actually uses that font.
 const inter = Inter({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-inter" });
 const outfit = Outfit({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-outfit" });
-const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-space-grotesk" });
+const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], display: "swap", preload: true, variable: "--font-space-grotesk" });
 const sora = Sora({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-sora" });
 const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-jetbrains-mono" });
 const dmSerif = DM_Serif_Display({ subsets: ["latin"], display: "swap", preload: false, weight: "400", variable: "--font-dm-serif" });

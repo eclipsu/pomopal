@@ -33,10 +33,9 @@ export type TimerAnchor =
 /** Allowlisted fonts only — style data may later come from other users. */
 /** Fonts offered in the picker. All self-hosted (see app/layout.js). */
 export const TIMER_FONTS = [
-  { value: "inherit", label: "Default" },
+  { value: "inherit", label: "Space Grotesk (default)" },
   { value: "var(--font-inter), sans-serif", label: "Inter" },
   { value: "var(--font-outfit), sans-serif", label: "Outfit" },
-  { value: "var(--font-space-grotesk), sans-serif", label: "Space Grotesk" },
   { value: "var(--font-sora), sans-serif", label: "Sora" },
   { value: "var(--font-jetbrains-mono), monospace", label: "JetBrains Mono" },
   { value: "var(--font-dm-serif), serif", label: "DM Serif" },
@@ -44,6 +43,8 @@ export const TIMER_FONTS = [
 
 /** Older system-font choices: still honored for saved spaces, no longer offered. */
 const LEGACY_TIMER_FONTS = [
+  // Same face as the default; kept for spaces that picked it explicitly.
+  "var(--font-space-grotesk), sans-serif",
   "Georgia, serif",
   '"Courier New", monospace',
   "Arial, sans-serif",

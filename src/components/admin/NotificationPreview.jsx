@@ -1,7 +1,8 @@
 "use client";
 
 import { mediaUrl } from "@/utils/mediaUrl";
-import { hasPreviewContent, stripHtml } from "@/utils/renderTemplate";
+import { hasPreviewContent } from "@/utils/renderTemplate";
+import { formatEmailBody } from "@/utils/emailBody";
 
 const SAMPLE_WEEK = [
   { label: "Sa", completed: true },
@@ -66,6 +67,18 @@ function DayCircle({ day }) {
   return <div className="h-9 w-9 rounded-full bg-[#e5e5e5]" />;
 }
 
+/** Same formatting as the real email (src/utils/emailBody.js). */
+function EmailBody({ body }) {
+  if (!body?.html) return null;
+  return (
+    <div
+      className={`mt-3 ${body.structured ? "text-left" : "text-center"}`}
+      // Output is sanitized by formatEmailBody (allow-listed tags only).
+      dangerouslySetInnerHTML={{ __html: body.html }}
+    />
+  );
+}
+
 function StreakEmailPreview({ title, plainBody, imageUrl, type, showProgress = true }) {
   const footer =
     type === "streak_milestone"
@@ -108,9 +121,7 @@ function StreakEmailPreview({ title, plainBody, imageUrl, type, showProgress = t
       <h3 className="mt-6 text-[22px] font-extrabold leading-snug text-[#3c3c3c]">
         {title || "Keep your streak going?"}
       </h3>
-      {plainBody ? (
-        <p className="mt-2 text-sm leading-relaxed text-[#777777]">{plainBody}</p>
-      ) : null}
+      <EmailBody body={plainBody} />
 
       <button
         type="button"
@@ -176,9 +187,7 @@ function LeaderboardEmailPreview({
       <h3 className="mt-6 text-[22px] font-extrabold leading-snug text-[#3c3c3c]">
         {title || "Your week in focus"}
       </h3>
-      {plainBody ? (
-        <p className="mt-2 text-sm leading-relaxed text-[#777777]">{plainBody}</p>
-      ) : null}
+      <EmailBody body={plainBody} />
 
       <button
         type="button"
@@ -247,7 +256,7 @@ export default function NotificationPreview({
   emptyMessage = "Fill in the message to see a preview",
 }) {
   const resolvedImage = imageUrl ? mediaUrl(imageUrl) : null;
-  const plainBody = stripHtml(body || "");
+  const plainBody = formatEmailBody(body || "");
   const show = hasPreviewContent(title, body);
   const isLeaderboard =
     type === "weekly_rank" ||
