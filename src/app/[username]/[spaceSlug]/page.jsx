@@ -14,7 +14,7 @@ import {
 } from "@/app/services/spaces";
 import { useSpaceStore } from "@/stores/useSpaceStore";
 import { useSoundPreferences } from "@/hooks/useSoundPreferences";
-import { toast } from "react-toastify";
+import { toast } from "@/lib/toast";
 
 /** Open /username/slug → apply to timer immediately, no preview. */
 export default function UserSpacePage() {

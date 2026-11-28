@@ -1,5 +1,7 @@
 "use client";
 
+import { confirmAction } from "@/components/ConfirmHost";
+
 import { useState } from "react";
 import { Loader2, Trash2, Type } from "lucide-react";
 import Button from "@/components/Button";
@@ -177,8 +179,8 @@ export default function FontsPanel() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (confirm(`Delete “${font.name}”?`)) {
+                    onClick={async () => {
+                      if (await confirmAction({ title: `Delete “${font.name}”?`, destructive: true })) {
                         deleteFont.mutate(font.id);
                       }
                     }}

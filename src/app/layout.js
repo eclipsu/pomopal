@@ -7,6 +7,9 @@ import { UserProvider } from "@/contexts/UserContext";
 import { PresenceProvider } from "@/contexts/PresenceContext";
 import { SoundPreferencesProvider } from "@/contexts/SoundPreferencesContext";
 import QueryProvider from "@/providers/QueryProvider";
+import Toaster from "@/components/Toaster";
+import ConfirmHost from "@/components/ConfirmHost";
+import SessionSyncProvider from "@/components/SessionSyncProvider";
 import { appBaseUrl } from "@/lib/seo";
 config.autoAddCss = false;
 
@@ -32,14 +35,24 @@ export const metadata = {
   },
 };
 
+export const viewport = {
+  themeColor: "#111827",
+  colorScheme: "dark",
+};
+
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" className="bg-gray-900">
       <body className={`${pomopalFont.className} ${pomopalFont.variable} min-h-dvh`}>
         <QueryProvider>
           <UserProvider>
             <SoundPreferencesProvider>
-              <PresenceProvider>{children}</PresenceProvider>
+              <PresenceProvider>
+                <SessionSyncProvider />
+                {children}
+                <Toaster />
+                <ConfirmHost />
+              </PresenceProvider>
             </SoundPreferencesProvider>
           </UserProvider>
         </QueryProvider>

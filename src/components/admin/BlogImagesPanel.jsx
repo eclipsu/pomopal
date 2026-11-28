@@ -1,5 +1,7 @@
 "use client";
 
+import { confirmAction } from "@/components/ConfirmHost";
+
 import { useState } from "react";
 import { BookOpen, Check, Copy, Trash2 } from "lucide-react";
 import ImageDropzone from "@/components/admin/ImageDropzone";
@@ -57,7 +59,7 @@ export default function BlogImagesPanel() {
   };
 
   const handleDelete = async (key) => {
-    if (!window.confirm(`Delete ${key}? This cannot be undone.`)) return;
+    if (!(await confirmAction({ title: `Delete ${key}?`, description: "This cannot be undone.", destructive: true }))) return;
     setError(null);
     try {
       await deleteImage.mutateAsync(key);

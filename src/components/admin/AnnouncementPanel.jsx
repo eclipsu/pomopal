@@ -1,5 +1,8 @@
 "use client";
 
+import { confirmAction } from "@/components/ConfirmHost";
+
+import { toast } from "@/lib/toast";
 import { useEffect, useMemo, useState } from "react";
 import { Eye, Megaphone } from "lucide-react";
 import Button from "@/components/Button";
@@ -57,18 +60,18 @@ export default function AnnouncementPanel({ templates = [] }) {
   const handleSend = async (e) => {
     e.preventDefault();
     if (mode === "custom" && !stripHtml(body)) {
-      alert("Write an announcement body");
+      toast.error("Write an announcement body");
       return;
     }
     if (mode === "template" && !templateId) {
-      alert("Select a template");
+      toast.error("Select a template");
       return;
     }
     if (!confirmed) {
       setConfirmed(true);
       return;
     }
-    if (!confirm("Send this announcement to ALL users?")) return;
+    if (!(await confirmAction({ title: "Send to ALL users?", description: "This announcement goes out immediately and cannot be recalled.", confirmLabel: "Send announcement" }))) return;
 
     setResult(null);
     try {
@@ -83,7 +86,7 @@ export default function AnnouncementPanel({ templates = [] }) {
       setResult(res);
       setConfirmed(false);
     } catch (err) {
-      alert(err?.response?.data?.message || "Broadcast failed");
+      toast.error(err?.response?.data?.message || "Broadcast failed");
     }
   };
 

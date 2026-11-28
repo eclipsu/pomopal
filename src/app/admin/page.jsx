@@ -1,9 +1,29 @@
 "use client";
 
+import { confirmAction } from "@/components/ConfirmHost";
+
+import { toast } from "@/lib/toast";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { FlaskConical, Pencil, Plus, Trash2 } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  Activity,
+  ArrowLeft,
+  Bell,
+  FileImage,
+  Flame,
+  FlaskConical,
+  ImageIcon,
+  Megaphone,
+  Music,
+  PauseCircle,
+  Pencil,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  Type,
+} from "lucide-react";
+import StatusPanel from "@/components/admin/StatusPanel";
 import { useUser } from "@/hooks/useUser";
 import { getApiBaseUrl } from "@/utils/apiBase";
 import Button from "@/components/Button";
@@ -31,16 +51,36 @@ const NOTIFICATION_TYPES = [
   ...NOTIFICATION_TYPE_OPTIONS,
 ];
 
-const TABS = [
-  { id: "templates", label: "Templates" },
-  { id: "images", label: "Images" },
-  { id: "blog", label: "Blog images" },
-  { id: "sounds", label: "Sounds" },
-  { id: "fonts", label: "Fonts" },
-  { id: "revive", label: "Revive streak" },
-  { id: "pauses", label: "Streak pauses" },
-  { id: "announcement", label: "Announcement" },
+const NAV = [
+  {
+    group: "Overview",
+    items: [{ id: "status", label: "Status", Icon: Activity, title: "System status", subtitle: "Live health checks, uptime and incidents" }],
+  },
+  {
+    group: "Engagement",
+    items: [
+      { id: "templates", label: "Templates", Icon: Bell, title: "Notification templates", subtitle: "Copy, images and test sends for every nudge" },
+      { id: "announcement", label: "Announcement", Icon: Megaphone, title: "Announcement", subtitle: "Broadcast to every user" },
+    ],
+  },
+  {
+    group: "Streaks",
+    items: [
+      { id: "revive", label: "Revive streak", Icon: Flame, title: "Revive streak", subtitle: "Restore a user's broken streak" },
+      { id: "pauses", label: "Streak pauses", Icon: PauseCircle, title: "Streak pauses", subtitle: "Freeze streaks during outages" },
+    ],
+  },
+  {
+    group: "Content",
+    items: [
+      { id: "images", label: "Images", Icon: ImageIcon, title: "Image library", subtitle: "Images used by notification templates" },
+      { id: "blog", label: "Blog images", Icon: FileImage, title: "Blog images", subtitle: "Assets for blog posts" },
+      { id: "sounds", label: "Sounds", Icon: Music, title: "Sounds", subtitle: "Focus and ring sound library" },
+      { id: "fonts", label: "Fonts", Icon: Type, title: "Fonts", subtitle: "Custom timer fonts" },
+    ],
+  },
 ];
+const TABS = NAV.flatMap((g) => g.items);
 
 function formatDate(value) {
   if (!value) return "—";
@@ -52,10 +92,15 @@ function formatDate(value) {
 
 function AdminContent() {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { user, loading, refetch, logout } = useUser();
   const [access, setAccess] = useState("checking");
   const [profile, setProfile] = useState(null);
-  const [tab, setTab] = useState("templates");
+  const tabParam = searchParams.get("tab");
+  const tab = TABS.some((t) => t.id === tabParam) ? tabParam : "status";
+  const current = TABS.find((t) => t.id === tab);
+  const setTab = (id) => router.replace(`${pathname}?tab=${id}`, { scroll: false });
   const [typeFilter, setTypeFilter] = useState("");
   const [testTemplate, setTestTemplate] = useState(null);
 
@@ -108,17 +153,23 @@ function AdminContent() {
 
   if (loading || access === "checking") {
     return (
-      <div className="min-h-screen bg-gray-900 flex items-center justify-center text-gray-400">
-        Checking access...
+      <div className="flex min-h-dvh items-center justify-center bg-gray-950">
+        <div className="flex items-center gap-3 text-sm text-white/50">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-white/70" />
+          Checking access…
+        </div>
       </div>
     );
   }
 
   if (access === "denied") {
     return (
-      <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
-        <div className="max-w-md w-full rounded-2xl border border-white/10 bg-white/5 p-8 text-center">
-          <p className="text-red-400 font-medium mb-2">Admin access required</p>
+      <div className="flex min-h-dvh items-center justify-center bg-gray-950 p-4">
+        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center shadow-2xl">
+          <span className="mx-auto mb-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-red-500/15 text-red-400">
+            <ShieldCheck className="h-5 w-5" />
+          </span>
+          <p className="mb-2 font-semibold text-white">Admin access required</p>
           <p className="text-gray-400 text-sm mb-6">
             Signed in as <span className="text-white">{profile?.email}</span>. This account does not
             have the admin role.
@@ -149,58 +200,102 @@ function AdminContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white">
-      <header className="border-b border-white/10 bg-gray-900/80 backdrop-blur sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
+    <div className="min-h-dvh bg-gray-950 text-white">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col border-r border-white/[0.06] bg-gray-950 lg:flex">
+        <div className="flex h-16 items-center gap-2.5 px-5">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-red-500/15 text-base">🍅</span>
           <div>
-            <p className="text-xs uppercase tracking-wide text-blue-400">Admin</p>
-            <h1 className="text-xl font-semibold">
-              {tab === "sounds"
-                ? "Sounds"
-                : tab === "fonts"
-                  ? "Fonts"
-                  : tab === "blog"
-                    ? "Blog images"
-                    : "Notifications"}
-            </h1>
-          </div>
-          <div className="flex items-center gap-3">
-            <Link href="/" className="text-sm text-gray-400 hover:text-white">
-              Back to app
-            </Link>
-            {tab === "templates" && (
-              <Button
-                onClick={() => {
-                  setCreating(true);
-                  setEditing(null);
-                }}
-                className="inline-flex items-center gap-2 px-3 py-2 bg-blue-500 hover:bg-blue-600 rounded-lg text-sm"
-              >
-                <Plus className="w-4 h-4" />
-                New template
-              </Button>
-            )}
+            <p className="text-sm font-semibold leading-4">Pomopal</p>
+            <p className="text-[11px] text-white/40">Admin console</p>
           </div>
         </div>
-        <div className="max-w-6xl mx-auto px-4 pb-3 flex gap-2 overflow-x-auto">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`px-4 py-2 rounded-lg text-sm whitespace-nowrap transition-colors ${
-                tab === t.id
-                  ? "bg-white/15 text-white"
-                  : "text-gray-400 hover:text-white hover:bg-white/5"
-              }`}
-            >
-              {t.label}
-            </button>
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-2" aria-label="Admin sections">
+          {NAV.map((g) => (
+            <div key={g.group}>
+              <p className="px-2 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-white/30">{g.group}</p>
+              <ul className="space-y-0.5">
+                {g.items.map((t) => (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      onClick={() => setTab(t.id)}
+                      aria-current={tab === t.id ? "page" : undefined}
+                      className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors ${
+                        tab === t.id
+                          ? "bg-white/[0.08] font-medium text-white"
+                          : "text-white/55 hover:bg-white/[0.04] hover:text-white"
+                      }`}
+                    >
+                      <t.Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                      {t.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
+        </nav>
+        <div className="border-t border-white/[0.06] p-3">
+          <div className="flex items-center gap-2.5 rounded-lg px-2 py-2">
+            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-semibold uppercase">
+              {(profile?.name || profile?.email || "?").slice(0, 1)}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-medium text-white/80">{profile?.name || "Admin"}</p>
+              <p className="truncate text-[11px] text-white/40">{profile?.email}</p>
+            </div>
+          </div>
+          <Link href="/" className="mt-1 flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-white/55 transition-colors hover:bg-white/[0.04] hover:text-white">
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+            Back to app
+          </Link>
         </div>
-      </header>
+      </aside>
 
-      <main className="max-w-6xl mx-auto px-4 py-8 space-y-8">
+      <div className="lg:pl-60">
+        <header className="sticky top-0 z-10 border-b border-white/[0.06] bg-gray-950/80 backdrop-blur-xl">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+            <div className="min-w-0">
+              <h1 className="truncate text-lg font-semibold">{current?.title}</h1>
+              <p className="truncate text-xs text-white/45">{current?.subtitle}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Link href="/" className="rounded-lg px-3 py-2 text-sm text-white/55 hover:bg-white/5 hover:text-white lg:hidden">
+                Back to app
+              </Link>
+              {tab === "templates" && (
+                <Button
+                  onClick={() => {
+                    setCreating(true);
+                    setEditing(null);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-medium text-gray-900 hover:bg-white/90"
+                >
+                  <Plus className="h-4 w-4" />
+                  New template
+                </Button>
+              )}
+            </div>
+          </div>
+          <nav className="flex gap-1 overflow-x-auto px-4 pb-3 sm:px-6 lg:hidden" aria-label="Admin sections">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors ${
+                  tab === t.id ? "bg-white/10 text-white" : "text-white/55 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                <t.Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                {t.label}
+              </button>
+            ))}
+          </nav>
+        </header>
+
+      <main className="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:px-6 sm:py-8">
+        {tab === "status" && <StatusPanel />}
         {tab === "revive" && <ReviveStreakPanel templates={templates} />}
         {tab === "pauses" && <StreakPausesPanel />}
         {tab === "announcement" && <AnnouncementPanel templates={templates} />}
@@ -317,12 +412,12 @@ function AdminContent() {
                         </Button>
                         <Button
                           onClick={async () => {
-                            if (!confirm(`Delete "${template.name}"?`)) return;
+                            if (!(await confirmAction({ title: `Delete "${template.name}"?`, description: "This template will stop being sent.", destructive: true }))) return;
                             try {
                               await deleteTemplate.mutateAsync(template.id);
                               if (editing?.id === template.id) setEditing(null);
                             } catch (err) {
-                              alert(err?.response?.data?.message || "Failed to delete");
+                              toast.error(err?.response?.data?.message || "Failed to delete");
                             }
                           }}
                           className="inline-flex items-center gap-2 px-3 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-200 rounded-lg text-sm"
@@ -339,6 +434,7 @@ function AdminContent() {
           </>
         )}
       </main>
+      </div>
 
       {testTemplate && (
         <TemplateTestModal template={testTemplate} onClose={() => setTestTemplate(null)} />
@@ -351,9 +447,7 @@ export default function AdminPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-gray-900 flex items-center justify-center text-gray-400">
-          Loading...
-        </div>
+        <div className="min-h-dvh bg-gray-950" />
       }
     >
       <AdminContent />

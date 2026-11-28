@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useMemo, useState } from "react";
 import { Eye, Send, X } from "lucide-react";
 import Button from "@/components/Button";
@@ -62,7 +63,7 @@ export default function TemplateTestModal({ template, onClose }) {
   const handleSend = async (e) => {
     e.preventDefault();
     if (!userId) {
-      alert("Select a user");
+      toast.error("Select a user");
       return;
     }
     if (!confirmed) {
@@ -81,7 +82,7 @@ export default function TemplateTestModal({ template, onClose }) {
       });
       setResult(res);
     } catch (err) {
-      alert(err?.response?.data?.message || "Test send failed");
+      toast.error(err?.response?.data?.message || "Test send failed");
     }
   };
 

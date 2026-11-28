@@ -64,7 +64,7 @@ import {
   uploadSpaceBackground,
 } from "@/app/services/spaces";
 import { useUser } from "@/hooks/useUser";
-import { toast } from "react-toastify";
+import { toast } from "@/lib/toast";
 import { useRouter } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 

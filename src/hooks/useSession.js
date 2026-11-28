@@ -1,103 +1,115 @@
 import { useState, useCallback } from "react";
-import axiosClient from "@/utils/axios";
+import {
+  isGuestSessionId,
+  newLocalSessionId,
+  queueComplete,
+  queueCreate,
+  queueHeartbeat,
+  queuePause,
+  queueResume,
+} from "@/lib/sessionSync";
+
+const ACTIVE_KEY = "activeSession";
 
 function normalizeSessionName(name) {
   const trimmed = typeof name === "string" ? name.trim() : "";
   return trimmed.slice(0, 80) || "Untitled Session";
 }
 
+const getModeType = (mode) => {
+  if (mode === 0) return "pomodoro";
+  if (mode === 1) return "short_break";
+  return "long_break";
+};
+
+function readActive() {
+  try {
+    const raw = localStorage.getItem(ACTIVE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeActive(value) {
+  try {
+    if (value) localStorage.setItem(ACTIVE_KEY, JSON.stringify(value));
+    else localStorage.removeItem(ACTIVE_KEY);
+  } catch {
+    // private mode: the timer still runs, it just can't be recovered
+  }
+}
+
+/** Patch the persisted active session (start time after resume, longer duration…). */
+export function patchActiveSession(patch) {
+  const current = readActive();
+  if (current) writeActive({ ...current, ...patch });
+}
+
+/**
+ * Session lifecycle with zero network on the critical path. Every call here
+ * returns synchronously; server writes go through the session outbox.
+ */
 export function useSession() {
   const [sessionId, setSessionId] = useState(null);
   const [startTime, setStartTime] = useState(null);
   const [duration, setDuration] = useState(null);
   const [selectedMode, setSelectedMode] = useState(null);
 
-  const getModeType = (mode) => {
-    if (mode === 0) return "pomodoro";
-    if (mode === 1) return "short_break";
-    return "long_break";
-  };
-
   const createSession = useCallback(
-    async (mode, minutes, userId = null, sessionContext = null, sessionName = null) => {
-      const now = Date.now();
+    (mode, minutes, userId = null, sessionContext = null, sessionName = null, startedAt = Date.now()) => {
       const totalSeconds = minutes * 60;
       const name = normalizeSessionName(sessionName);
+      const id = userId ? newLocalSessionId() : `guest_${startedAt}`;
 
-      if (!userId) {
-        const guestId = `guest_${now}`;
-        setSessionId(guestId);
-        setStartTime(now);
-        setDuration(totalSeconds);
-        setSelectedMode(mode);
-        localStorage.setItem(
-          "activeSession",
-          JSON.stringify({
-            sessionId: guestId,
-            startTime: now,
-            duration: totalSeconds,
-            mode,
-            sessionName: name,
-          }),
-        );
-        return { id: guestId, session_name: name };
-      }
+      setSessionId(id);
+      setStartTime(startedAt);
+      setDuration(totalSeconds);
+      setSelectedMode(mode);
+      writeActive({ sessionId: id, startTime: startedAt, duration: totalSeconds, mode, sessionName: name });
 
-      try {
-        const res = await axiosClient.post("/sessions", {
+      if (userId) {
+        void queueCreate(id, {
           type: getModeType(mode),
           planned_minutes: minutes,
           session_name: name,
           session_context: sessionContext,
+          started_at: new Date(startedAt).toISOString(),
         });
-
-        if (res.data?.id) {
-          setSessionId(res.data.id);
-          setStartTime(now);
-          setDuration(totalSeconds);
-          setSelectedMode(mode);
-          localStorage.setItem(
-            "activeSession",
-            JSON.stringify({
-              sessionId: res.data.id,
-              startTime: now,
-              duration: totalSeconds,
-              mode,
-              sessionName: res.data.session_name ?? name,
-            }),
-          );
-          return {
-            id: res.data.id,
-            session_name: res.data.session_name ?? name,
-          };
-        }
-
-        console.error("[session] POST /sessions: no id in response", res.data);
-        return null;
-      } catch (err) {
-        console.error(
-          "[session] POST /sessions failed:",
-          err?.response?.status,
-          err?.response?.data ?? err.message,
-        );
-        return null;
       }
+
+      return { id, session_name: name };
     },
     [],
   );
 
-  const updateSession = useCallback(
-    async (completed = false, userId = null) => {
-      if (!sessionId || !startTime) return;
-      if (!userId || sessionId.startsWith("guest_")) return;
+  const syncable = (id, userId) => Boolean(id && userId && !isGuestSessionId(id));
 
-      if (completed) {
-        await axiosClient.patch(`/sessions/${sessionId}/complete`);
-      }
-      // if not completed (paused/abandoned) — no backend call needed
-      // NestJS doesn't have a pause endpoint
+  /** Kept for existing callers: completed → queue completion, otherwise no-op. */
+  const updateSession = useCallback(
+    (completed = false, userId = null) => {
+      if (!completed || !syncable(sessionId, userId)) return Promise.resolve(null);
+      return queueComplete(sessionId);
     },
-    [sessionId, startTime],
+    [sessionId],
+  );
+
+  const completeSession = useCallback(
+    (id, userId) => (syncable(id, userId) ? queueComplete(id) : Promise.resolve(null)),
+    [],
+  );
+  const pauseSession = useCallback(
+    (id, userId) => (syncable(id, userId) ? queuePause(id) : Promise.resolve(null)),
+    [],
+  );
+  const resumeSession = useCallback(
+    (id, userId) => (syncable(id, userId) ? queueResume(id) : Promise.resolve(null)),
+    [],
+  );
+  const heartbeat = useCallback(
+    (id, userId, elapsedSeconds) =>
+      syncable(id, userId) ? queueHeartbeat(id, elapsedSeconds) : Promise.resolve(null),
+    [],
   );
 
   const clearSession = useCallback(() => {
@@ -105,39 +117,36 @@ export function useSession() {
     setStartTime(null);
     setDuration(null);
     setSelectedMode(null);
-    localStorage.removeItem("activeSession");
+    writeActive(null);
   }, []);
 
   const recoverSession = useCallback(() => {
-    const saved = localStorage.getItem("activeSession");
-    if (!saved) return null;
+    const s = readActive();
+    if (!s) return null;
 
-    try {
-      const s = JSON.parse(saved);
-      const elapsed = Math.floor((Date.now() - s.startTime) / 1000);
-
-      if (elapsed >= s.duration) {
-        localStorage.removeItem("activeSession");
-        return null;
-      }
-
-      setSessionId(s.sessionId);
-      setStartTime(s.startTime);
-      setDuration(s.duration);
-      setSelectedMode(s.mode);
-
-      return {
-        sessionId: s.sessionId,
-        duration: s.duration,
-        startTime: s.startTime,
-        mode: s.mode,
-        sessionName: s.sessionName ?? null,
-        remaining: s.duration - elapsed,
-      };
-    } catch {
-      localStorage.removeItem("activeSession");
+    // A paused timer shouldn't keep counting down while the tab was closed.
+    if (Number.isFinite(s.pausedRemaining) && s.pausedRemaining > 0) {
+      s.startTime = Date.now() - (s.duration - s.pausedRemaining) * 1000;
+    }
+    const elapsed = Math.floor((Date.now() - s.startTime) / 1000);
+    if (!s.sessionId || !Number.isFinite(elapsed) || elapsed >= s.duration) {
+      writeActive(null);
       return null;
     }
+
+    setSessionId(s.sessionId);
+    setStartTime(s.startTime);
+    setDuration(s.duration);
+    setSelectedMode(s.mode);
+
+    return {
+      sessionId: s.sessionId,
+      duration: s.duration,
+      startTime: s.startTime,
+      mode: s.mode,
+      sessionName: s.sessionName ?? null,
+      remaining: s.duration - elapsed,
+    };
   }, []);
 
   return {
@@ -147,6 +156,10 @@ export function useSession() {
     selectedMode,
     createSession,
     updateSession,
+    completeSession,
+    pauseSession,
+    resumeSession,
+    heartbeat,
     recoverSession,
     clearSession,
   };

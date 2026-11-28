@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useEffect, useMemo, useState } from "react";
 import { Eye, HeartPulse } from "lucide-react";
 import Button from "@/components/Button";
@@ -81,11 +82,11 @@ export default function ReviveStreakPanel({ templates = [] }) {
   const handleRevive = async (e) => {
     e.preventDefault();
     if (!userId) {
-      alert("Select a user");
+      toast.error("Select a user");
       return;
     }
     if (!canRevive) {
-      alert(streakStatus?.reason || "User is not eligible for revive");
+      toast.error(streakStatus?.reason || "User is not eligible for revive");
       return;
     }
     if (!confirmed) {
@@ -108,7 +109,7 @@ export default function ReviveStreakPanel({ templates = [] }) {
       setResult(res);
       setConfirmed(false);
     } catch (err) {
-      alert(err?.response?.data?.message || "Revive failed");
+      toast.error(err?.response?.data?.message || "Revive failed");
     }
   };
 

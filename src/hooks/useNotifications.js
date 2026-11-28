@@ -4,6 +4,18 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosClient from "@/utils/axios";
 import { useUser } from "@/hooks/useUser";
 
+function toItems(data) {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.items)) return data.items;
+  return [];
+}
+
+function mapItems(data, fn) {
+  if (Array.isArray(data)) return data.map(fn);
+  if (Array.isArray(data?.items)) return { ...data, items: data.items.map(fn) };
+  return data;
+}
+
 export function useNotifications(options = {}) {
   const { user } = useUser();
   const enabled = (options.enabled ?? true) && !!user;
@@ -17,6 +29,8 @@ export function useNotifications(options = {}) {
     },
     enabled,
     refetchInterval: 60_000,
+    staleTime: 30_000,
+    placeholderData: (prev) => prev,
   });
 
   const listQuery = useQuery({
@@ -26,26 +40,55 @@ export function useNotifications(options = {}) {
       return data;
     },
     enabled,
+    staleTime: 30_000,
+    placeholderData: (prev) => prev,
   });
+
+  // Optimistic: flip read state in the cache immediately, reconcile quietly after.
+  const optimistic = (apply) => async (arg) => {
+    await queryClient.cancelQueries({ queryKey: ["notifications"] });
+    const prevList = queryClient.getQueryData(["notifications", "list"]);
+    const prevCount = queryClient.getQueryData(["notifications", "unread-count"]);
+    const now = new Date().toISOString();
+    let flipped = 0;
+    queryClient.setQueryData(["notifications", "list"], (old) =>
+      mapItems(old, (n) => {
+        if (n.read_at || !apply(n, arg)) return n;
+        flipped += 1;
+        return { ...n, read_at: now };
+      }),
+    );
+    if (typeof prevCount === "number") {
+      queryClient.setQueryData(["notifications", "unread-count"], Math.max(0, prevCount - flipped));
+    }
+    return { prevList, prevCount };
+  };
+  const rollback = (_err, _arg, ctx) => {
+    if (!ctx) return;
+    queryClient.setQueryData(["notifications", "list"], ctx.prevList);
+    queryClient.setQueryData(["notifications", "unread-count"], ctx.prevCount);
+  };
+  const settle = () => queryClient.invalidateQueries({ queryKey: ["notifications"] });
 
   const markRead = useMutation({
     mutationFn: (id) => axiosClient.patch(`/notifications/${id}/read`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
-    },
+    onMutate: optimistic((n, id) => n.id === id),
+    onError: rollback,
+    onSettled: settle,
   });
 
   const markAllRead = useMutation({
     mutationFn: () => axiosClient.patch("/notifications/read-all"),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
-    },
+    onMutate: optimistic(() => true),
+    onError: rollback,
+    onSettled: settle,
   });
 
   return {
     unreadCount: unreadQuery.data ?? 0,
-    notifications: listQuery.data ?? [],
+    notifications: toItems(listQuery.data),
     isLoading: listQuery.isLoading,
+    isFetching: listQuery.isFetching,
     markRead: markRead.mutate,
     markAllRead: markAllRead.mutate,
     refetch: listQuery.refetch,

@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useMemo, useState } from "react";
 import { Send } from "lucide-react";
 import Button from "@/components/Button";
@@ -33,7 +34,7 @@ export default function TestSendPanel({ templates = [] }) {
   const handleSend = async (e) => {
     e.preventDefault();
     if (!userId) {
-      alert("Select a user");
+      toast.error("Select a user");
       return;
     }
     setResult(null);
@@ -50,7 +51,7 @@ export default function TestSendPanel({ templates = [] }) {
       const res = await testSend.mutateAsync(payload);
       setResult(res);
     } catch (err) {
-      alert(err?.response?.data?.message || "Test send failed");
+      toast.error(err?.response?.data?.message || "Test send failed");
     }
   };
 

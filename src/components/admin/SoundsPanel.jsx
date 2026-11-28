@@ -1,5 +1,8 @@
 "use client";
 
+import { confirmAction } from "@/components/ConfirmHost";
+
+import { toast } from "@/lib/toast";
 import { useState } from "react";
 import { Link2, Loader2, Music, Trash2 } from "lucide-react";
 import Button from "@/components/Button";
@@ -300,11 +303,11 @@ export default function SoundsPanel() {
                   </Button>
                   <Button
                     onClick={async () => {
-                      if (!confirm(`Delete "${sound.name}"?`)) return;
+                      if (!(await confirmAction({ title: `Delete "${sound.name}"?`, destructive: true }))) return;
                       try {
                         await deleteSound.mutateAsync(sound.id);
                       } catch (err) {
-                        alert(err?.response?.data?.message || "Delete failed");
+                        toast.error(err?.response?.data?.message || "Delete failed");
                       }
                     }}
                     className="inline-flex items-center gap-2 px-3 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-200 rounded-lg text-sm"

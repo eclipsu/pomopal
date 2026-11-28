@@ -16,7 +16,7 @@ const SpaceSettingsSidebar = dynamic(
     import("@/components/space/SpaceSettingsSidebar").then((m) => m.SpaceSettingsSidebar),
   { ssr: false },
 );
-import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from "react";
 import {
   buildBackgroundCss,
   buildTimerBoxCss,
@@ -26,7 +26,8 @@ import {
 import { applyLayoutSounds } from "@/app/services/spaces";
 import { useFontLibrary } from "@/hooks/useFontLibrary";
 import { clearInterval, setInterval } from "worker-timers";
-import { useSession } from "@/hooks/useSession";
+import { patchActiveSession, useSession } from "@/hooks/useSession";
+import { useWakeLock } from "@/hooks/useWakeLock";
 import { useUser } from "@/hooks/useUser";
 import { useSoundPreferences } from "@/hooks/useSoundPreferences";
 import {
@@ -56,7 +57,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import Button from "@/components/Button";
-import { toast } from "react-toastify";
+import { toast } from "@/lib/toast";
 import { bgLog } from "@/lib/backgroundAudioLog";
 import { SPACE_TIMER_STYLE_ENABLED, resolveTimerStyle } from "@/lib/timerStyles";
 import {
@@ -228,7 +229,7 @@ function HomeContent() {
   const longBreakIntervalRef = useRef();
   const alarmRef = useRef();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const prefs = readUiPreferences();
     setHideChromeWhileFocusingState(Boolean(prefs.hideChromeWhileFocusing));
     setHideFooterState(Boolean(prefs.hideFooter));
@@ -268,14 +269,23 @@ function HomeContent() {
     finished,
     getElapsedSeconds,
   } = useTimer();
-  const { sessionId, createSession, updateSession, clearSession, recoverSession } = useSession();
+  const {
+    sessionId,
+    createSession,
+    completeSession,
+    pauseSession,
+    resumeSession,
+    heartbeat,
+    clearSession,
+    recoverSession,
+  } = useSession();
   const markFocusActivity = useMarkFocusActivity();
   const markFocusTodayLocal = useMarkFocusTodayLocal();
   const { touchActive } = usePresence() ?? {};
   const { prefs: soundPrefs, loaded: soundPrefsLoaded, volumePreviewActive, setLivePlayback, updateBackground, updateRing } =
     useSoundPreferences();
-  const heartbeatInFlightRef = useRef(false);
   const completeInFlightRef = useRef(false);
+  const pauseTokenRef = useRef(0);
   const sessionIdRef = useRef(sessionId);
   sessionIdRef.current = sessionId;
 
@@ -349,24 +359,19 @@ function HomeContent() {
   }, []);
 
   const startFreshSession = useCallback(
-    async (mode, sessionName = null) => {
+    (mode, sessionName = null) => {
       const minutes = getModeDefaultMinutes(mode);
-      const created = await createSession(
+      const now = Date.now();
+      // Timer first, server later: the outbox syncs the session in the background.
+      begin(now, minutes * 60);
+      const created = createSession(
         mode,
         minutes,
         user?.id,
         buildSessionContext(mode, minutes),
         sessionName,
+        now,
       );
-      if (!created?.id) {
-        if (user?.id) {
-          toast.error(
-            "Could not start focus session — log in again at http://localhost:3000 and use Pomodoro mode.",
-          );
-        }
-        return false;
-      }
-      begin(Date.now(), minutes * 60);
       touchActive?.();
       if (mode === 0) {
         rememberNamedSession({
@@ -466,27 +471,24 @@ function HomeContent() {
   ]);
 
   useEffect(() => {
-    if (!ticking || !sessionId || sessionId.startsWith("guest_")) return;
+    if (!ticking || !sessionId || sessionId.startsWith("guest_") || !user?.id) return;
 
-    const sendHeartbeat = async () => {
-      if (heartbeatInFlightRef.current) return;
-      heartbeatInFlightRef.current = true;
-      try {
-        await axiosClient.patch(`/sessions/${sessionId}/heartbeat`, {
-          elapsed_seconds: getElapsedSeconds(),
-        });
-        markFocusTodayLocal();
-      } catch (err) {
-        console.error("Heartbeat failed:", err?.response?.data);
-      } finally {
-        heartbeatInFlightRef.current = false;
-      }
+    const sendHeartbeat = () => {
+      // Queued, coalesced and retried by the session outbox.
+      heartbeat(sessionId, user.id, getElapsedSeconds());
+      markFocusTodayLocal();
     };
 
-    sendHeartbeat();
+    const first = setTimeout(sendHeartbeat, 5000);
     const interval = setInterval(sendHeartbeat, 30000);
-    return () => clearInterval(interval);
-  }, [ticking, sessionId, getElapsedSeconds, markFocusTodayLocal]);
+    return () => {
+      clearTimeout(first);
+      clearInterval(interval);
+    };
+  }, [ticking, sessionId, user?.id, heartbeat, getElapsedSeconds, markFocusTodayLocal]);
+
+  // Phones dim and lock mid-pomodoro otherwise.
+  useWakeLock(ticking);
 
   useEffect(() => {
     if (user) {
@@ -532,9 +534,8 @@ function HomeContent() {
     setRecoveredSession(null);
   };
 
-  const handleDiscardSession = async () => {
+  const handleDiscardSession = () => {
     if (!recoveredSession) return;
-    if (sessionId) await updateSession(false, user?.id);
     clearSession();
     reset();
     setShowRecoverDialog(false);
@@ -554,26 +555,34 @@ function HomeContent() {
     }
   }, [ticking, remaining]);
 
-  const handleStartOrPause = async () => {
+  /** Unlock audio inside the user gesture without delaying the timer. */
+  const primeAlarmAudio = () => {
+    const el = alarmRef.current;
+    if (!el) return;
+    try {
+      const wasMuted = el.muted;
+      el.muted = true;
+      const p = el.play();
+      const restore = () => {
+        el.pause();
+        el.currentTime = 0;
+        el.muted = wasMuted;
+      };
+      if (p && typeof p.then === "function") p.then(restore, () => (el.muted = wasMuted));
+      else restore();
+    } catch {}
+  };
+
+  const handleStartOrPause = () => {
     setAlarmPlaying(false);
     if (alarmRevokeRef.current) {
       alarmRevokeRef.current();
       alarmRevokeRef.current = null;
     }
 
-    if (alarmRef.current) {
-      try {
-        await alarmRef.current.play();
-        alarmRef.current.pause();
-        alarmRef.current.currentTime = 0;
-      } catch (e) {}
-    }
-
-    ensureNotificationPermission();
-
     if (ticking) {
       pause();
-      if (sessionId) await updateSession(false, user?.id);
+      patchActiveSession({ pausedRemaining: remaining });
       if (selected === 0) void armPauseNudge();
       return;
     }
@@ -582,24 +591,17 @@ function HomeContent() {
       const newStart = Date.now() - (timerDuration - remaining) * 1000;
       begin(newStart, timerDuration);
       cancelPauseNudge();
-      if (!sessionId.startsWith("guest_")) {
-        axiosClient.patch(`/sessions/${sessionId}/resume`).catch(() => {});
-      }
-      const savedStr = localStorage.getItem("activeSession");
-      if (savedStr) {
-        try {
-          const parsed = JSON.parse(savedStr);
-          localStorage.setItem("activeSession", JSON.stringify({ ...parsed, startTime: newStart }));
-        } catch {}
-      }
-      return;
+      pauseTokenRef.current++;
+      void resumeSession(sessionId, user?.id);
+      patchActiveSession({ startTime: newStart, pausedRemaining: null });
+    } else {
+      // Fresh start — pomodoro uses the inline name field
+      startFreshSession(selected, selected === 0 ? sessionName : null);
     }
 
-    // Fresh start — pomodoro uses the inline name field
-    await startFreshSession(
-      selected,
-      selected === 0 ? sessionName : null,
-    );
+    // After the timer is already running: these can take a moment.
+    primeAlarmAudio();
+    ensureNotificationPermission();
   };
 
   /**
@@ -608,12 +610,13 @@ function HomeContent() {
    * backends without the pause endpoint, get a local-only nudge.
    */
   const armPauseNudge = async () => {
+    const token = ++pauseTokenRef.current;
     const minutesLeft = Math.max(1, Math.ceil((remaining ?? 0) / 60));
     let nudgeAt = Date.now() + randomPauseNudgeDelay();
     let serverNudge = false;
     if (sessionId && !sessionId.startsWith("guest_") && user?.id) {
       try {
-        const { data } = await axiosClient.patch(`/sessions/${sessionId}/pause`);
+        const data = await pauseSession(sessionId, user.id);
         // Capped or turned off server-side — stay quiet.
         if (!data?.nudge_at) return;
         nudgeAt = new Date(data.nudge_at).getTime();
@@ -623,6 +626,8 @@ function HomeContent() {
       }
     }
 
+    // Resumed (or reset) while the pause was still syncing.
+    if (token !== pauseTokenRef.current) return;
     // Small buffer so the server-side notification exists before we read it.
     schedulePauseNudge(nudgeAt + (serverNudge ? 5000 : 0), async () => {
       let copy = pauseNudgeCopy(minutesLeft);
@@ -644,9 +649,9 @@ function HomeContent() {
   const handleStartOrPauseRef = useRef(handleStartOrPause);
   handleStartOrPauseRef.current = handleStartOrPause;
 
-  const handleReset = async () => {
+  const handleReset = () => {
     cancelPauseNudge();
-    if (sessionId) await updateSession(false, user?.id);
+    pauseTokenRef.current++;
     reset();
     clearSession();
     stopAlarmPlayback();
@@ -660,45 +665,32 @@ function HomeContent() {
       const secondsToAdd = mins * 60;
       extend(secondsToAdd);
 
-      const savedStr = localStorage.getItem("activeSession");
-      if (savedStr) {
-        try {
-          const parsed = JSON.parse(savedStr);
-          localStorage.setItem(
-            "activeSession",
-            JSON.stringify({
-              ...parsed,
-              duration: timerDuration + secondsToAdd,
-            }),
-          );
-        } catch {}
-      }
+      patchActiveSession({ duration: timerDuration + secondsToAdd });
     },
     [remaining, timerDuration, extend],
   );
 
-  const handleSwitchRequest = async (idx) => {
+  const handleSwitchRequest = (idx) => {
     cancelPauseNudge();
+    pauseTokenRef.current++;
     if (ticking) {
       setPendingSelected(idx);
       setShowSwitchDialog(true);
       return;
     }
-    if (sessionId) await updateSession(false, user?.id);
     clearSession();
     reset();
     setSelected(idx);
   };
 
-  const confirmSwitch = async () => {
-    if (sessionId) await updateSession(false, user?.id);
+  const confirmSwitch = () => {
     clearSession();
     reset();
     const idx = pendingSelected ?? 0;
     setSelected(idx);
     setPendingSelected(null);
     setShowSwitchDialog(false);
-    await startFreshSession(idx, idx === 0 ? sessionName : null);
+    startFreshSession(idx, idx === 0 ? sessionName : null);
   };
 
   const cancelSwitch = () => {
@@ -721,28 +713,19 @@ function HomeContent() {
     (async () => {
       clearSession();
       reset();
+      completeInFlightRef.current = false;
 
-      try {
-        if (snapSessionId && !snapSessionId.startsWith("guest_") && snapUser?.id) {
-          await axiosClient.patch(`/sessions/${snapSessionId}/complete`);
-          if (!homeMountedRef.current) return;
+      if (snapSessionId && !snapSessionId.startsWith("guest_") && snapUser?.id) {
+        // Saved in the background (and retried if offline); failures toast from SessionSyncProvider.
+        completeSession(snapSessionId, snapUser.id).then(() => {
           markFocusActivity();
           touchActive?.();
-          if (snapSelected === 0) {
-            toast.success("Focus session complete — check your notifications");
-          }
-        }
-      } catch (e) {
-        if (!homeMountedRef.current) return;
-        const msg =
-          e?.response?.data?.message ??
-          (Array.isArray(e?.response?.data?.message)
-            ? e.response.data.message.join(", ")
-            : null);
-        console.error("Complete session failed:", e?.response?.data);
-        toast.error(msg || "Could not save session — streak and notifications may not update");
-      } finally {
-        completeInFlightRef.current = false;
+        }, () => {});
+      }
+      if (snapSelected === 0) {
+        toast.success("Focus session complete", {
+          description: "Nice work. Take a breather.",
+        });
       }
 
       if (!homeMountedRef.current) return;
@@ -817,15 +800,17 @@ function HomeContent() {
           : next === 1
             ? snapDefaults.shortBreak
             : snapDefaults.longBreak;
-      const created = await createSession(
+      if (!homeMountedRef.current) return;
+      const startAt = Date.now();
+      begin(startAt, minutes * 60);
+      const created = createSession(
         next,
         minutes,
         snapUser?.id,
         buildSessionContext(next, minutes),
         next === 0 ? sessionName : null,
+        startAt,
       );
-      if (!homeMountedRef.current || !created?.id) return;
-      begin(Date.now(), minutes * 60);
       touchActive?.();
       if (next === 0) {
         rememberNamedSession({
