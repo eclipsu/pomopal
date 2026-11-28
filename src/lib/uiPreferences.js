@@ -5,8 +5,8 @@ export const DEFAULT_UI_PREFERENCES = {
   hideChromeWhileFocusing: false,
   /** Permanently hide the footer on the timer page */
   hideFooter: false,
-  /** Timer face: digital | ring | ios | clock | line (a space can override) */
-  timerStyle: "digital",
+  /** Timer face: glass | digital (a space can override) */
+  timerStyle: "glass",
 };
 
 export function readUiPreferences() {
@@ -15,10 +15,12 @@ export function readUiPreferences() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_UI_PREFERENCES;
     const parsed = JSON.parse(raw);
-    return {
-      ...DEFAULT_UI_PREFERENCES,
-      ...parsed,
-    };
+    const merged = { ...DEFAULT_UI_PREFERENCES, ...parsed };
+    // Retired faces (ring, clock, line) fall back to the default.
+    if (merged.timerStyle !== "glass" && merged.timerStyle !== "digital") {
+      merged.timerStyle = DEFAULT_UI_PREFERENCES.timerStyle;
+    }
+    return merged;
   } catch {
     return DEFAULT_UI_PREFERENCES;
   }

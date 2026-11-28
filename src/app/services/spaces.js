@@ -1,4 +1,5 @@
 import axiosClient from "@/utils/axios";
+import { registerFontFace } from "@/lib/fontRegistry";
 import { getApiBaseUrl, getUploadApiBaseUrl } from "@/utils/apiBase";
 import { librarySoundStreamUrl } from "@/lib/librarySoundSelection";
 import { resolveFontFaceUrl } from "@/lib/fontUrl";
@@ -382,6 +383,7 @@ export function ensureSpaceFontFace(font) {
   if (typeof document === "undefined" || !font?.family) return;
   const src = resolveFontFaceUrl(font.url, font.id);
   if (!src) return;
+  if (font.id) registerFontFace({ id: font.id, family: font.family, url: src });
   const id = `pomopal-font-${font.family}`;
   const existing = document.getElementById(id);
   if (existing) {

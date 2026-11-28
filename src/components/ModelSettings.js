@@ -28,7 +28,7 @@ function ModelSettings({
   setHideFooter,
   longBreakInterval = DEFAULT_LONG_BREAK_INTERVAL,
   longBreakIntervalRef,
-  timerStyle = "digital",
+  timerStyle = "glass",
   setTimerStyle,
   spaceTimerStyle = null,
 }) {

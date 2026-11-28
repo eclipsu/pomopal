@@ -1,13 +1,10 @@
 /** Timer faces. Keep values in sync with backend TIMER_STYLES (space layout). */
 export const TIMER_STYLES = [
+  { value: "glass", label: "Glass", hint: "Ring, end time, round buttons" },
   { value: "digital", label: "Digital", hint: "Big numbers" },
-  { value: "ring", label: "Ring", hint: "Circle counts down" },
-  { value: "glass", label: "Glass", hint: "Thin ring, round buttons" },
-  { value: "clock", label: "Clock", hint: "Shrinking wedge" },
-  { value: "line", label: "Line", hint: "Bar drains away" },
 ];
 
-export const DEFAULT_TIMER_STYLE = "digital";
+export const DEFAULT_TIMER_STYLE = "glass";
 
 /**
  * Per-space timer style needs the backend to accept `layout.timerStyle`

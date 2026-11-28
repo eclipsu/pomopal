@@ -23,7 +23,8 @@ import {
   buildTimerTextCss,
   useSpaceStore,
 } from "@/stores/useSpaceStore";
-import { applyLayoutSounds } from "@/app/services/spaces";
+import { applyLayoutSounds, ensureSpaceFontFace } from "@/app/services/spaces";
+import { readRegisteredFontFace } from "@/lib/fontRegistry";
 import { useFontLibrary } from "@/hooks/useFontLibrary";
 import { clearInterval, setInterval } from "worker-timers";
 import { patchActiveSession, useSession } from "@/hooks/useSession";
@@ -1044,6 +1045,16 @@ function HomeContent() {
     [spaceAppearance],
   );
   const backgroundOverlayOpacity = spaceAppearance.backgroundOverlayOpacity ?? 0;
+
+  // A space's own font (not in the library) was registered when the space
+  // was opened; load it here too so it survives reloads.
+  const activeTimerFont = spaceAppearance.timerFont;
+  useLayoutEffect(() => {
+    const m = /^font:([0-9a-f-]{36})$/i.exec(activeTimerFont || "");
+    if (!m) return;
+    const face = readRegisteredFontFace(m[1]);
+    if (face) ensureSpaceFontFace({ id: m[1], family: face.family, url: face.url });
+  }, [activeTimerFont]);
 
   // Before paint, so cached custom fonts start loading immediately.
   useLayoutEffect(() => {

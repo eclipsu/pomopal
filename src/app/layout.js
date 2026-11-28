@@ -1,5 +1,6 @@
 import "./globals.css";
 import localFont from "next/font/local";
+import { DM_Serif_Display, Inter, JetBrains_Mono, Outfit, Sora, Space_Grotesk } from "next/font/google";
 import { config } from "@fortawesome/fontawesome-svg-core";
 import "@fortawesome/fontawesome-svg-core/styles.css";
 
@@ -19,6 +20,19 @@ const pomopalFont = localFont({
   variable: "--font-pomopal",
   display: "swap",
 });
+
+// Timer fonts: self-hosted by Next, so they load on every device (unlike
+// Georgia/Verdana, which Android and Linux don't have). preload:false — a file
+// downloads only when a timer actually uses that font.
+const inter = Inter({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-inter" });
+const outfit = Outfit({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-outfit" });
+const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-space-grotesk" });
+const sora = Sora({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-sora" });
+const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-jetbrains-mono" });
+const dmSerif = DM_Serif_Display({ subsets: ["latin"], display: "swap", preload: false, weight: "400", variable: "--font-dm-serif" });
+const TIMER_FONT_VARS = [inter, outfit, spaceGrotesk, sora, jetbrainsMono, dmSerif]
+  .map((f) => f.variable)
+  .join(" ");
 
 export const metadata = {
   metadataBase: new URL(appBaseUrl()),
@@ -45,7 +59,7 @@ const PREPAINT_SCRIPT = `try{var s=JSON.parse(localStorage.getItem("pomopalActiv
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className="bg-gray-900" suppressHydrationWarning>
+    <html lang="en" className={`bg-gray-900 ${TIMER_FONT_VARS}`} suppressHydrationWarning>
       <head>
         {/* Paint the saved space background before any JS runs. */}
         <script dangerouslySetInnerHTML={{ __html: PREPAINT_SCRIPT }} />

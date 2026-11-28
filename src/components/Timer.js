@@ -46,7 +46,7 @@ export default function PomodoroTimer({
   sessionNameDisabled = false,
   pageFullscreen = false,
   onExitPageFullscreen,
-  timerStyle = "digital",
+  timerStyle = "glass",
   progress = 1,
   totalSeconds = 0,
   hasStarted = false,
@@ -81,7 +81,7 @@ export default function PomodoroTimer({
         style={{ ...boxStyle, maxHeight: "100%" }}
       >
         <div
-          className={`flex max-w-full flex-wrap justify-center gap-1 rounded-2xl border border-white/10 bg-white/5 p-0.5 transition-all duration-500 ease-in-out sm:gap-2 sm:p-1 ${
+          className={`flex max-w-full flex-wrap justify-center gap-1 rounded-2xl border border-white/10 bg-white/5 p-1 transition-all duration-500 ease-in-out sm:gap-1.5 ${
             hideSessionTabs
               ? "pointer-events-none max-h-0 -translate-y-2 scale-95 overflow-hidden border-transparent bg-transparent p-0 opacity-0"
               : "max-h-20 translate-y-0 scale-100 opacity-100"
@@ -93,7 +93,7 @@ export default function PomodoroTimer({
               key={option}
               type="button"
               tabIndex={hideSessionTabs ? -1 : 0}
-              className={`rounded-xl px-2.5 py-1.5 text-xs transition-all sm:px-4 sm:py-2 sm:text-base ${
+              className={`rounded-xl px-3.5 py-2 text-sm transition-colors sm:px-5 sm:text-base ${
                 index === selected
                   ? "bg-white/15 text-white"
                   : "text-white/60 hover:bg-white/5 hover:text-white"
@@ -107,7 +107,7 @@ export default function PomodoroTimer({
 
         {cycleTotal > 1 && (
           <div
-            className={`mt-2 flex items-center gap-1.5 transition-opacity duration-500 ${
+            className={`mt-3 flex h-1.5 items-center gap-1.5 transition-opacity duration-500 ${
               hideSessionTabs ? "opacity-0" : "opacity-100"
             }`}
             title={`${cycleDone} of ${cycleTotal} pomodoros until a long break`}
@@ -125,10 +125,8 @@ export default function PomodoroTimer({
         )}
 
         <div
-          className={`group/name w-full max-w-[12rem] transition-all duration-500 ease-in-out sm:max-w-[14rem] ${
-            showNameInput && !ticking
-              ? "mt-2 max-h-8 translate-y-0 opacity-100"
-              : "pointer-events-none mt-0 max-h-0 -translate-y-1 overflow-hidden opacity-0"
+          className={`group/name mt-2 h-8 w-full max-w-[12rem] transition-opacity duration-300 ease-out sm:max-w-[14rem] ${
+            showNameInput && !ticking ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
           aria-hidden={!showNameInput || ticking}
         >
@@ -149,13 +147,13 @@ export default function PomodoroTimer({
                 onPlayPause?.();
               }
             }}
-            className="h-7 w-full border-0 bg-transparent px-1 text-center text-[11px] tracking-wide text-white/55 placeholder:text-white/20 outline-none transition duration-200 hover:text-white/70 hover:placeholder:text-white/35 focus:text-white/85 focus:placeholder:text-white/40 disabled:cursor-default disabled:opacity-50"
+            className="h-8 w-full border-0 bg-transparent px-1 text-center text-xs tracking-wide text-white/55 placeholder:text-white/20 outline-none transition duration-200 hover:text-white/70 hover:placeholder:text-white/35 focus:text-white/85 focus:placeholder:text-white/40 disabled:cursor-default disabled:opacity-50"
           />
         </div>
 
         <div
           className={`flex w-full max-w-full items-center justify-center px-2 transition-all duration-500 ease-in-out ${
-            hideSessionTabs ? "my-2 sm:my-4" : "my-4 sm:my-8 md:my-10"
+            hideSessionTabs ? "my-3 sm:my-5" : "my-4 sm:my-6"
           }`}
         >
           <TimerFace
@@ -171,7 +169,7 @@ export default function PomodoroTimer({
           />
         </div>
 
-        <div className="flex shrink-0 flex-col items-center gap-1.5 sm:gap-3">
+        <div className="flex shrink-0 flex-col items-center gap-3">
           {timerStyle === "glass" ? (
             <div className="mt-1 flex items-center justify-center gap-5 sm:mt-0 sm:gap-6">
               <GlassButton label="Cancel" onClick={onReset} disabled={!canReset} />
@@ -215,33 +213,36 @@ export default function PomodoroTimer({
             </button>
           </div>
           )}
-          {showExtendButtons && (
-            <div className="flex items-center gap-2">
+          {/* Fixed-height row: +1/+5 or Mute appearing doesn't push the timer around. */}
+          <div className="flex h-9 items-center gap-2">
+            {showExtendButtons && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onAddMinutes?.(1)}
+                  className="rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition-all hover:bg-white/20 active:scale-[0.96] sm:text-sm"
+                >
+                  +1 min
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onAddMinutes?.(5)}
+                  className="rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition-all hover:bg-white/20 active:scale-[0.96] sm:text-sm"
+                >
+                  +5 min
+                </button>
+              </div>
+            )}
+            {isTimesUp && (
               <button
                 type="button"
-                onClick={() => onAddMinutes?.(1)}
-                className="rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition-all hover:bg-white/20 active:scale-[0.96] sm:text-sm"
+                className="text-sm text-white/70 underline"
+                onClick={muteAlarm}
               >
-                +1 min
+                Mute
               </button>
-              <button
-                type="button"
-                onClick={() => onAddMinutes?.(5)}
-                className="rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition-all hover:bg-white/20 active:scale-[0.96] sm:text-sm"
-              >
-                +5 min
-              </button>
-            </div>
-          )}
-          {isTimesUp && (
-            <button
-              type="button"
-              className="text-sm text-white/70 underline"
-              onClick={muteAlarm}
-            >
-              Mute
-            </button>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </div>

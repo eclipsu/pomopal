@@ -5,6 +5,7 @@ import {
   readActiveSpace,
   writeActiveSpace,
 } from "@/lib/activeSpaceStorage";
+import { readRegisteredFontFace } from "@/lib/fontRegistry";
 
 export type BackgroundType = "solid" | "image" | "gif";
 
@@ -30,14 +31,25 @@ export type TimerAnchor =
   | "bottom-right";
 
 /** Allowlisted fonts only — style data may later come from other users. */
+/** Fonts offered in the picker. All self-hosted (see app/layout.js). */
 export const TIMER_FONTS = [
   { value: "inherit", label: "Default" },
-  { value: "Georgia, serif", label: "Georgia" },
-  { value: '"Courier New", monospace', label: "Courier" },
-  { value: "Arial, sans-serif", label: "Arial" },
-  { value: '"Trebuchet MS", sans-serif', label: "Trebuchet" },
-  { value: "Verdana, sans-serif", label: "Verdana" },
+  { value: "var(--font-inter), sans-serif", label: "Inter" },
+  { value: "var(--font-outfit), sans-serif", label: "Outfit" },
+  { value: "var(--font-space-grotesk), sans-serif", label: "Space Grotesk" },
+  { value: "var(--font-sora), sans-serif", label: "Sora" },
+  { value: "var(--font-jetbrains-mono), monospace", label: "JetBrains Mono" },
+  { value: "var(--font-dm-serif), serif", label: "DM Serif" },
 ] as const;
+
+/** Older system-font choices: still honored for saved spaces, no longer offered. */
+const LEGACY_TIMER_FONTS = [
+  "Georgia, serif",
+  '"Courier New", monospace',
+  "Arial, sans-serif",
+  '"Trebuchet MS", sans-serif',
+  "Verdana, sans-serif",
+];
 
 export type TimerFontValue = string;
 
@@ -163,7 +175,9 @@ const CUSTOM_FONT_RE =
 
 function isAllowedFont(font: string): font is TimerFontValue {
   return (
-    TIMER_FONTS.some((entry) => entry.value === font) || CUSTOM_FONT_RE.test(font)
+    TIMER_FONTS.some((entry) => entry.value === font) ||
+    LEGACY_TIMER_FONTS.includes(font) ||
+    CUSTOM_FONT_RE.test(font)
   );
 }
 
@@ -174,6 +188,7 @@ export function resolveTimerFontFamily(
 ): string | undefined {
   if (!timerFont || timerFont === "inherit") return undefined;
   if (TIMER_FONTS.some((f) => f.value === timerFont)) return timerFont;
+  if (LEGACY_TIMER_FONTS.includes(timerFont)) return timerFont;
   const m = /^font:([0-9a-f-]{36})$/i.exec(timerFont);
   if (m && customFonts?.length) {
     const id = m[1].toLowerCase();
@@ -181,6 +196,12 @@ export function resolveTimerFontFamily(
       (f) => f.id.toLowerCase() === id || f.token === timerFont,
     );
     if (row?.family_name) return `"${row.family_name}"`;
+  }
+  // A space's own (baked) font isn't in the library list; use the face we
+  // registered when that space was opened.
+  if (m) {
+    const face = readRegisteredFontFace(m[1]);
+    if (face?.family) return `"${face.family}"`;
   }
   return undefined;
 }
