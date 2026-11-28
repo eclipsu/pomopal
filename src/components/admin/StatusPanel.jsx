@@ -8,7 +8,9 @@ import {
   CheckCircle2,
   Clock,
   Cpu,
+  Loader2,
   RefreshCw,
+  Wrench,
   XCircle,
 } from "lucide-react";
 import axiosClient from "@/utils/axios";
@@ -18,6 +20,8 @@ const STATE = {
   operational: { label: "Operational", color: "#0aac23", text: "text-[#53c556]", Icon: CheckCircle2 },
   degraded: { label: "Degraded", color: "#fbb315", text: "text-[#fbb315]", Icon: AlertTriangle },
   down: { label: "Outage", color: "#dc3c3d", text: "text-[#ef6b6b]", Icon: XCircle },
+  starting: { label: "Starting", color: "#7aa2ff", text: "text-[#7aa2ff]", Icon: Loader2 },
+  maintenance: { label: "Maintenance", color: "#7aa2ff", text: "text-[#7aa2ff]", Icon: Wrench },
   nodata: { label: "No data", color: "#303030", text: "text-white/40", Icon: Clock },
 };
 
@@ -25,6 +29,8 @@ const BANNER = {
   operational: "All systems operational",
   degraded: "Some systems are degraded",
   down: "Partial outage",
+  starting: "Starting up",
+  maintenance: "Deploying — planned maintenance",
 };
 
 function useStatus() {
@@ -380,7 +386,7 @@ export default function StatusPanel() {
   }
 
   const overall = data.overall ?? "operational";
-  const banner = STATE[overall];
+  const banner = STATE[overall] ?? STATE.operational;
   const m = data.metrics ?? {};
   const openIncidents = (data.history?.incidents ?? []).filter((i) => !i.resolved_at);
   const pastIncidents = (data.history?.incidents ?? []).filter((i) => i.resolved_at).slice(0, 10);
@@ -396,10 +402,14 @@ export default function StatusPanel() {
             <banner.Icon className={`h-5 w-5 ${banner.text}`} strokeWidth={2.25} />
           </span>
           <div>
-            <p className="text-lg font-semibold text-white">{BANNER[overall]}</p>
+            <p className="text-lg font-semibold text-white">{BANNER[overall] ?? BANNER.operational}</p>
             <p className="text-xs text-white/50">
               {data.environment} · up {fmtDuration(data.components?.find((c) => c.id === "api")?.details?.uptime_s)}
               {data.version ? ` · v${data.version}` : ""}
+              {overall === "maintenance" && data.maintenance?.since
+                ? ` · since ${fmtSince(data.maintenance.since)}, not counted as downtime`
+                : ""}
+              {overall === "starting" ? " · services are still connecting" : ""}
             </p>
           </div>
         </div>
