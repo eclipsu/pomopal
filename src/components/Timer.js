@@ -1,4 +1,4 @@
-import { Minimize2, Pause, Play, RotateCcw } from "lucide-react";
+import { Minimize2, Pause, PictureInPicture2, Play, RotateCcw, X } from "lucide-react";
 import TimerFace from "@/components/timer/TimerFace";
 
 /** Round iOS-style button, themed: glass fill inside a thin outer ring. */
@@ -52,6 +52,10 @@ export default function PomodoroTimer({
   hasStarted = false,
   cycleDone = 0,
   cycleTotal = 0,
+  onEditTime,
+  popupSupported = false,
+  popupOpen = false,
+  onTogglePopup,
 }) {
   const options = ["Pomodoro", "Short Break", "Long Break"];
   const mins = String(getTime()).padStart(2, "0");
@@ -74,6 +78,26 @@ export default function PomodoroTimer({
           className="absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 text-white transition-colors hover:bg-white/20 sm:right-4 sm:top-4 md:hidden"
         >
           <Minimize2 className="h-5 w-5" strokeWidth={1.75} />
+        </button>
+      ) : null}
+      {popupSupported ? (
+        <button
+          type="button"
+          onClick={onTogglePopup}
+          aria-pressed={popupOpen}
+          title={popupOpen ? "Close popup timer" : "Pop out timer (always on top)"}
+          className={`absolute bottom-3 right-3 z-10 hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors sm:bottom-4 sm:right-4 md:inline-flex ${
+            popupOpen
+              ? "bg-white/15 text-white"
+              : "text-white/60 hover:bg-white/10 hover:text-white"
+          }`}
+        >
+          {popupOpen ? (
+            <X className="h-4 w-4" strokeWidth={1.75} />
+          ) : (
+            <PictureInPicture2 className="h-4 w-4" strokeWidth={1.75} />
+          )}
+          {popupOpen ? "Close popup" : "Popup"}
         </button>
       ) : null}
       <div
@@ -166,13 +190,15 @@ export default function PomodoroTimer({
             ticking={ticking}
             mode={selected}
             textStyle={textStyle}
+            editable={!ticking && !isTimesUp && Boolean(onEditTime)}
+            onEditTime={onEditTime}
           />
         </div>
 
         <div className="flex shrink-0 flex-col items-center gap-3">
           {timerStyle === "glass" ? (
             <div className="mt-1 flex items-center justify-center gap-5 sm:mt-0 sm:gap-6">
-              <GlassButton label="Cancel" onClick={onReset} disabled={!canReset} />
+              <GlassButton label="Reset" onClick={onReset} disabled={!canReset} />
               <GlassButton
                 label={ticking ? "Pause" : hasStarted ? "Resume" : "Start"}
                 onClick={onPlayPause}

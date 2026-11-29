@@ -292,6 +292,12 @@ function Navigation({
             <Newspaper className="h-[18px] w-[18px]" strokeWidth={1.75} />
             <span className="hidden sm:inline">Blog</span>
           </Link>
+          <NavIconButton
+            label="Settings"
+            onClick={() => setOpenSettings((v) => !v)}
+          >
+            <Settings className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          </NavIconButton>
           <Link
             href="/login"
             className="inline-flex h-9 shrink-0 items-center rounded-lg bg-white/10 px-3 text-sm font-semibold text-white transition-colors hover:bg-white/15"

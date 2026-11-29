@@ -26,6 +26,8 @@ import {
 import { applyLayoutSounds, ensureSpaceFontFace } from "@/app/services/spaces";
 import { readRegisteredFontFace } from "@/lib/fontRegistry";
 import { useFontLibrary } from "@/hooks/useFontLibrary";
+import { usePopupWindow } from "@/hooks/usePopupWindow";
+import PopupTimer from "@/components/timer/PopupTimer";
 import { clearInterval, setInterval } from "worker-timers";
 import { patchActiveSession, useSession } from "@/hooks/useSession";
 import { useWakeLock } from "@/hooks/useWakeLock";
@@ -156,6 +158,18 @@ function useTimer() {
     setRemaining((r) => (r != null ? r + secondsToAdd : r));
   }, []);
 
+  /** While paused: make `seconds` the time left, keeping the elapsed part. */
+  const setRemainingTo = useCallback(
+    (seconds) => {
+      if (remaining == null || duration == null) return null;
+      const nextDuration = duration - remaining + seconds;
+      setDuration(nextDuration);
+      setRemaining(seconds);
+      return nextDuration;
+    },
+    [remaining, duration],
+  );
+
   const getElapsedSeconds = useCallback(() => {
     if (!startTime) return 0;
     const elapsed = Math.floor((Date.now() - startTime) / 1000);
@@ -187,6 +201,7 @@ function useTimer() {
     pause,
     reset,
     extend,
+    setRemainingTo,
     finished,
     getElapsedSeconds,
   };
@@ -307,9 +322,11 @@ function HomeContent() {
     pause,
     reset,
     extend,
+    setRemainingTo,
     finished,
     getElapsedSeconds,
   } = useTimer();
+  const popupWindow = usePopupWindow();
   const {
     sessionId,
     createSession,
@@ -691,6 +708,47 @@ function HomeContent() {
     },
     [remaining, timerDuration, extend],
   );
+
+  /**
+   * Typed a new time on the paused/idle timer: it becomes this mode's default
+   * (saved optimistically), and a paused session continues from it.
+   */
+  const handleEditTime = (totalSeconds) => {
+    if (ticking || !Number.isFinite(totalSeconds) || totalSeconds <= 0) return;
+    const seconds = Math.min(120 * 60, Math.round(totalSeconds));
+    const minutes = Math.min(120, Math.max(1, Math.round(seconds / 60)));
+
+    if (remaining != null) {
+      const nextDuration = setRemainingTo(seconds);
+      if (nextDuration != null) {
+        patchActiveSession({ duration: nextDuration, pausedRemaining: seconds });
+      }
+    }
+
+    const key = ["pomodoro", "shortBreak", "longBreak"][selected];
+    const userKey = ["pomodoro_minutes", "short_break_minutes", "long_break_minutes"][selected];
+    if (!key || defaults[key] === minutes) return;
+    const previous = defaults[key];
+
+    setDefaults((d) => ({ ...d, [key]: minutes }));
+    if (user?.id) {
+      updateUser?.({ [userKey]: minutes });
+      axiosClient.patch("/user/settings", { [userKey]: minutes }).catch(() => {
+        // Roll back unless something else changed it meanwhile.
+        setDefaults((d) => (d[key] === minutes ? { ...d, [key]: previous } : d));
+        updateUser?.({ [userKey]: previous });
+        toast("Couldn't save your new default time.", { icon: "⚠️" });
+      });
+    } else {
+      try {
+        const saved = JSON.parse(localStorage.getItem("pomodoroSettings") || "null") || {};
+        localStorage.setItem(
+          "pomodoroSettings",
+          JSON.stringify({ ...defaults, ...saved, [key]: minutes }),
+        );
+      } catch {}
+    }
+  };
 
   const handleSwitchRequest = (idx) => {
     cancelPauseNudge();
@@ -1201,6 +1259,10 @@ function HomeContent() {
               hasStarted={remaining != null}
               cycleDone={cycleCount % longBreakEvery}
               cycleTotal={longBreakEvery}
+              onEditTime={handleEditTime}
+              popupSupported={popupWindow.supported}
+              popupOpen={Boolean(popupWindow.popup)}
+              onTogglePopup={popupWindow.popup ? popupWindow.close : popupWindow.open}
             />
             <SessionNamesPanel sessions={namedSessions} />
           </div>
@@ -1223,6 +1285,24 @@ function HomeContent() {
         <SpaceSettingsSidebar />
       </div>
 
+      <PopupTimer
+        popup={popupWindow.popup}
+        mode={selected}
+        mins={String(getTime()).padStart(2, "0")}
+        secs={String(secondsDisplay).padStart(2, "0")}
+        progress={timerProgress}
+        ticking={ticking}
+        hasStarted={remaining != null}
+        sessionName={sessionName}
+        canReset={ticking || remaining != null || alarmPlaying || Boolean(sessionId)}
+        onPlayPause={handleStartOrPause}
+        onReset={handleReset}
+        isTimesUp={alarmPlaying}
+        muteAlarm={stopAlarmPlayback}
+        backgroundStyle={pageBackgroundStyle}
+        overlayOpacity={backgroundOverlayOpacity}
+        textStyle={timerTextStyle}
+      />
       <Alarm ref={alarmRef} />
       {soundPrefsLoaded && (
         <BackgroundAudio

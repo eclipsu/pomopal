@@ -111,7 +111,9 @@ function ModelSettings({
           style={{ transform: "translate(-50%, -50%)" }}
         >
           <div className="text-gray-400 flex justify-between items-center">
-            {user?.avatar ? (
+            {!user ? (
+              <span className="w-10" aria-hidden />
+            ) : user.avatar ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 className="w-10 h-10 rounded-full object-cover"
@@ -124,12 +126,22 @@ function ModelSettings({
               </span>
             )}
             <h1 className="uppercase font-bold tracking-wider">
-              {user?.name || "User"}'s SETTINGS
+              {user ? `${user.name || "User"}'s SETTINGS` : "SETTINGS"}
             </h1>
             <FiX className="text-2xl cursor-pointer" onClick={() => setOpenSettings(false)} />
           </div>
 
           <div className="h-1 w-full bg-gray-400 my-5"></div>
+
+          {!user && (
+            <p className="-mt-2 mb-4 text-xs text-gray-400">
+              Saved on this device.{" "}
+              <a href="/login" className="text-blue-500 hover:underline">
+                Log in
+              </a>{" "}
+              to sync across devices.
+            </p>
+          )}
 
           <div className="flex gap-5">
             {inputs.map((input, index) => (
@@ -233,7 +245,7 @@ function ModelSettings({
 
           <SoundSettings />
 
-          <AvatarSettings />
+          {user && <AvatarSettings />}
 
           <div className="mt-5">
             <div className="h-px w-full bg-gray-200 mb-4" />
@@ -284,8 +296,8 @@ function ModelSettings({
             </p>
           </div>
 
-          <PrivacySettings />
-          <NotificationSettings />
+          {user && <PrivacySettings />}
+          {user && <NotificationSettings />}
         </div>
       </div>
     </div>

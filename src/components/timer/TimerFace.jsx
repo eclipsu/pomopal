@@ -63,18 +63,136 @@ function useProgressAnimation(progress, totalSeconds) {
   return !tabSnap && !bigJump;
 }
 
-function DigitalFace({ mins, secs, textStyle }) {
+/**
+ * The digits. While paused they edit like Google's timer: click, then type —
+ * digits slide in from the right (1 → 00:01, 10 → 00:10, 1000 → 10:00) and
+ * the colon never moves. Backspace slides them back out. Enter/click away
+ * saves, Esc cancels. 90 seconds is read as 1:30.
+ */
+function TimeDigits({ mins, secs, editable, onEditTime, className = "", style }) {
+  // Digits typed so far ("" = nothing yet, show the current time).
+  const [typed, setTyped] = useState(null);
+  const inputRef = useRef(null);
+  const cancelRef = useRef(false);
+  const editing = typed != null && editable;
+  const minSlots = Math.max(2, String(mins).length);
+  const slots = minSlots + 2;
+
+  const typedRef = useRef(typed);
+  typedRef.current = typed;
+
+  useEffect(() => {
+    if (!editable) setTyped(null);
+  }, [editable]);
+
+  const commit = () => {
+    const t = typedRef.current;
+    const cancelled = cancelRef.current;
+    cancelRef.current = false;
+    setTyped(null);
+    if (cancelled || !t) return;
+    const digits = t.padStart(slots, "0");
+    const total = Number(digits.slice(0, minSlots)) * 60 + Number(digits.slice(minSlots));
+    if (total > 0 && total !== Number(mins) * 60 + Number(secs)) onEditTime?.(total);
+  };
+
+  const push = (digit) =>
+    setTyped((t) => {
+      const next = ((t ?? "") + digit).replace(/^0+/, "");
+      return next.length > slots ? t : next;
+    });
+
+  const onKeyDown = (e) => {
+    if (/^\d$/.test(e.key)) {
+      e.preventDefault();
+      push(e.key);
+    } else if (e.key === "Backspace" || e.key === "Delete") {
+      e.preventDefault();
+      setTyped((t) => (t ?? "").slice(0, -1));
+    } else if (e.key === "Enter" || e.key === "Escape") {
+      e.preventDefault();
+      cancelRef.current = e.key === "Escape";
+      inputRef.current?.blur();
+    } else if (e.key.length === 1) {
+      e.preventDefault();
+    }
+  };
+
+  // Phone keyboards often skip keydown for digits; catch them here instead.
+  const onInput = (e) => {
+    const digits = e.target.value.replace(/\D/g, "");
+    e.target.value = "";
+    for (const d of digits) push(d);
+  };
+
+  let text = `${mins}:${secs}`;
+  let firstTyped = 0; // index where typed (bright) digits start
+  if (editing && typed) {
+    const digits = typed.padStart(slots, "0");
+    text = `${digits.slice(0, minSlots)}:${digits.slice(minSlots)}`;
+    const untyped = slots - typed.length;
+    firstTyped = untyped >= minSlots ? untyped + 1 : untyped;
+  }
+
+  return (
+    <span
+      className={`${className} relative inline-block ${editable ? "cursor-text" : "select-none"}`}
+      style={style}
+      title={editable && !editing ? "Click to edit" : undefined}
+      onMouseDown={(e) => {
+        if (!editable) return;
+        e.preventDefault();
+        inputRef.current?.focus({ preventScroll: true });
+      }}
+    >
+      <span>
+        {text.split("").map((ch, i) => (
+          <span
+            key={i}
+            style={editing && typed && i < firstTyped ? { opacity: 0.35 } : undefined}
+          >
+            {ch}
+          </span>
+        ))}
+      </span>
+      {editable ? (
+        <input
+          ref={inputRef}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          aria-label={`Edit timer, currently ${text}. Type digits, Enter to save.`}
+          defaultValue=""
+          onKeyDown={onKeyDown}
+          onInput={onInput}
+          onFocus={() => setTyped("")}
+          onBlur={commit}
+          className="pointer-events-none absolute left-0 top-0 h-px w-px opacity-0"
+        />
+      ) : null}
+    </span>
+  );
+}
+
+function DigitalFace({ mins, secs, textStyle, editable, onEditTime }) {
   return (
     <p
-      className="m-0 max-w-full min-w-[7ch] select-none text-center font-bold tabular-nums tracking-normal sm:min-w-[9ch] md:min-w-[10ch]"
+      className="m-0 max-w-full min-w-[7ch] text-center font-bold tabular-nums tracking-normal sm:min-w-[9ch] md:min-w-[10ch]"
       style={{ ...textStyle, fontFamily: textStyle?.fontFamily || DEFAULT_TIMER_FONT }}
     >
-      {mins}:{secs}
+      <TimeDigits
+        mins={mins}
+        secs={secs}
+        editable={editable}
+        onEditTime={onEditTime}
+        className="tabular-nums"
+        style={{ font: "inherit", letterSpacing: "inherit" }}
+      />
     </p>
   );
 }
 
-function GlassFace({ mins, secs, progress, ticking, remainingSeconds, textStyle, animate }) {
+function GlassFace({ mins, secs, progress, ticking, remainingSeconds, textStyle, animate, editable, onEditTime }) {
   const r = 92;
   const c = 2 * Math.PI * r;
   const color = textStyle?.color || "#fff";
@@ -104,8 +222,12 @@ function GlassFace({ mins, secs, progress, ticking, remainingSeconds, textStyle,
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center" style={{ color }}>
-        <span
-          className="select-none tabular-nums"
+        <TimeDigits
+          mins={mins}
+          secs={secs}
+          editable={editable}
+          onEditTime={onEditTime}
+          className="tabular-nums"
           style={{
             ...textStyle,
             // Sized to the ring (not the window) so the digits always sit inside it.
@@ -115,9 +237,7 @@ function GlassFace({ mins, secs, progress, ticking, remainingSeconds, textStyle,
             // Space Grotesk unless the space picked another font.
             fontFamily: textStyle?.fontFamily || DEFAULT_TIMER_FONT,
           }}
-        >
-          {mins}:{secs}
-        </span>
+        />
         <span
           className={`mt-1 flex h-5 items-center gap-1 text-sm tabular-nums transition-opacity ${
             ticking ? "opacity-60" : "opacity-40"
@@ -152,10 +272,12 @@ export default function TimerFace({
   ticking,
   mode = 0,
   textStyle,
+  editable = false,
+  onEditTime,
 }) {
   const p = clamp01(progress);
   const animate = useProgressAnimation(p, totalSeconds);
-  const props = { mins, secs, progress: p, totalSeconds, remainingSeconds, ticking, mode, textStyle, animate };
+  const props = { mins, secs, progress: p, totalSeconds, remainingSeconds, ticking, mode, textStyle, animate, editable, onEditTime };
   const face = timerStyle === "digital" ? <DigitalFace {...props} /> : <GlassFace {...props} />;
 
   return (
