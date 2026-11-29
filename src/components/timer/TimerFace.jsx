@@ -145,6 +145,24 @@ function TimeDigits({ mins, secs, editable, onEditTime, className = "", style })
         inputRef.current?.focus({ preventScroll: true });
       }}
     >
+      {editing ? (
+        <>
+          <style>{`@keyframes pomopal-caret{0%,50%{opacity:1}50.01%,100%{opacity:0}}`}</style>
+          {/* Blinking caret after the last digit; absolute so nothing shifts. */}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute"
+            style={{
+              right: "-0.08em",
+              top: "12%",
+              height: "76%",
+              width: "0.045em",
+              backgroundColor: "currentColor",
+              animation: "pomopal-caret 1s infinite",
+            }}
+          />
+        </>
+      ) : null}
       <span>
         {text.split("").map((ch, i) => (
           <span
