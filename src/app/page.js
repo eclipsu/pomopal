@@ -1264,7 +1264,7 @@ function HomeContent() {
               popupOpen={Boolean(popupWindow.popup)}
               onTogglePopup={popupWindow.popup ? popupWindow.close : popupWindow.open}
             />
-            <SessionNamesPanel sessions={namedSessions} />
+            {!pageFullscreen && <SessionNamesPanel sessions={namedSessions} />}
           </div>
 
           <div
@@ -1302,6 +1302,7 @@ function HomeContent() {
         backgroundStyle={pageBackgroundStyle}
         overlayOpacity={backgroundOverlayOpacity}
         textStyle={timerTextStyle}
+        timerStyle={timerStyle}
       />
       <Alarm ref={alarmRef} />
       {soundPrefsLoaded && (

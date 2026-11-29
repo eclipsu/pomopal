@@ -1,11 +1,90 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Pause, Play, RotateCcw } from "lucide-react";
+import { Check, Pause, Play, RotateCcw, X } from "lucide-react";
 
 const MODE_LABELS = ["Focus", "Short break", "Long break"];
 const DEFAULT_TIMER_FONT = "var(--font-space-grotesk), system-ui, sans-serif";
+/** How long the "Reset?" prompt waits before quietly going away. */
+const CONFIRM_TIMEOUT_MS = 4000;
+/** Ring size: leaves room for the buttons underneath. */
+const RING_BOX = "min(62vh, 78vw)";
+
+function DigitalPopupFace({ mins, secs, pct, color, textStyle, ticking }) {
+  return (
+    <>
+      <div
+        role="timer"
+        aria-label={`${mins}:${secs} remaining`}
+        className="font-semibold tabular-nums leading-none"
+        style={{
+          ...textStyle,
+          color,
+          fontFamily: textStyle?.fontFamily || DEFAULT_TIMER_FONT,
+          fontSize: `min(${String(mins).length > 2 ? 20 : 26}vw, 34vh)`,
+          letterSpacing: "-0.02em",
+        }}
+      >
+        {mins}:{secs}
+      </div>
+      <div className="h-1 w-full max-w-[85%] overflow-hidden rounded-full bg-white/15">
+        <div
+          className="h-full rounded-full"
+          style={{
+            width: `${pct * 100}%`,
+            backgroundColor: color,
+            transition: ticking ? "width 1s linear" : "none",
+          }}
+        />
+      </div>
+    </>
+  );
+}
+
+function GlassPopupFace({ mins, secs, pct, color, textStyle, ticking }) {
+  const r = 92;
+  const c = 2 * Math.PI * r;
+  return (
+    <div
+      role="timer"
+      aria-label={`${mins}:${secs} remaining`}
+      className="relative"
+      style={{ width: RING_BOX, height: RING_BOX }}
+    >
+      <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90" aria-hidden>
+        <circle cx="100" cy="100" r={r} fill="none" stroke={color} strokeOpacity="0.12" strokeWidth="5" />
+        <circle
+          cx="100"
+          cy="100"
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth="5"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - pct)}
+          style={{ transition: ticking ? "stroke-dashoffset 1s linear" : "none" }}
+        />
+      </svg>
+      <div
+        className="absolute inset-0 flex items-center justify-center font-semibold tabular-nums leading-none"
+        style={{
+          ...textStyle,
+          color,
+          fontFamily: textStyle?.fontFamily || DEFAULT_TIMER_FONT,
+          fontSize: `calc(${RING_BOX} * ${String(mins).length > 2 ? 0.19 : 0.24})`,
+          letterSpacing: "-0.01em",
+        }}
+      >
+        {mins}:{secs}
+      </div>
+    </div>
+  );
+}
+
+const ROUND_BTN =
+  "inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition hover:bg-white/20 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35";
 
 /**
  * The compact timer shown inside the always-on-top popup window. Rendered
@@ -29,19 +108,44 @@ export default function PopupTimer({
   backgroundStyle,
   overlayOpacity = 0,
   textStyle,
+  timerStyle = "glass",
 }) {
-  // Space toggles start/pause, R resets — while the popup has focus.
-  const handlers = useRef({ onPlayPause, onReset, canReset });
-  handlers.current = { onPlayPause, onReset, canReset };
+  // Reset asks first: the button turns into "Reset? ✓ ✗".
+  const [confirmingReset, setConfirmingReset] = useState(false);
+
+  useEffect(() => {
+    if (!canReset) setConfirmingReset(false);
+  }, [canReset]);
+
+  useEffect(() => {
+    if (!confirmingReset) return undefined;
+    const t = setTimeout(() => setConfirmingReset(false), CONFIRM_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [confirmingReset]);
+
+  const confirmReset = () => {
+    setConfirmingReset(false);
+    onReset?.();
+  };
+
+  // Space toggles start/pause. R asks to reset; R or Enter again confirms, Esc cancels.
+  const handlers = useRef({});
+  handlers.current = { onPlayPause, canReset, confirmingReset, confirmReset };
   useEffect(() => {
     if (!popup) return undefined;
     const onKey = (e) => {
       if (e.target?.tagName === "INPUT") return;
+      const h = handlers.current;
       if (e.code === "Space") {
         e.preventDefault();
-        handlers.current.onPlayPause?.();
-      } else if (e.key === "r" || e.key === "R") {
-        if (handlers.current.canReset) handlers.current.onReset?.();
+        h.onPlayPause?.();
+      } else if (e.key === "r" || e.key === "R" || (e.key === "Enter" && h.confirmingReset)) {
+        e.preventDefault();
+        if (!h.canReset) return;
+        if (h.confirmingReset) h.confirmReset();
+        else setConfirmingReset(true);
+      } else if (e.key === "Escape") {
+        setConfirmingReset(false);
       }
     };
     popup.document.addEventListener("keydown", onKey);
@@ -59,6 +163,7 @@ export default function PopupTimer({
   const color = textStyle?.color || "#fff";
   const subtitle =
     mode === 0 && sessionName && sessionName !== "Untitled Session" ? sessionName : null;
+  const faceProps = { mins, secs, pct, color, textStyle, ticking };
 
   return createPortal(
     <div
@@ -72,55 +177,51 @@ export default function PopupTimer({
       />
 
       <div className="relative flex w-full flex-col items-center gap-[2vh] px-5">
-        <div className="flex max-w-full items-center gap-2 text-[11px] font-medium uppercase tracking-[0.14em] text-white/60">
-          <span
-            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-              ticking ? "animate-pulse bg-emerald-400" : "bg-white/40"
-            }`}
-          />
-          <span className="shrink-0">{MODE_LABELS[mode] ?? "Timer"}</span>
-          {subtitle ? (
-            <span className="truncate normal-case tracking-normal text-white/45">· {subtitle}</span>
-          ) : null}
-        </div>
+        {subtitle ? (
+          <div className="max-w-full truncate text-xs text-white/50">{subtitle}</div>
+        ) : null}
 
-        <div
-          role="timer"
-          aria-label={`${mins}:${secs} remaining`}
-          className="font-semibold tabular-nums leading-none"
-          style={{
-            ...textStyle,
-            color,
-            fontFamily: textStyle?.fontFamily || DEFAULT_TIMER_FONT,
-            fontSize: `min(${String(mins).length > 2 ? 20 : 26}vw, 34vh)`,
-            letterSpacing: "-0.02em",
-          }}
-        >
-          {mins}:{secs}
-        </div>
-
-        <div className="h-1 w-full max-w-[85%] overflow-hidden rounded-full bg-white/15">
-          <div
-            className="h-full rounded-full"
-            style={{
-              width: `${pct * 100}%`,
-              backgroundColor: color,
-              transition: ticking ? "width 1s linear" : "none",
-            }}
-          />
-        </div>
+        {timerStyle === "digital" ? (
+          <DigitalPopupFace {...faceProps} />
+        ) : (
+          <GlassPopupFace {...faceProps} />
+        )}
 
         <div className="mt-[1vh] flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onReset}
-            disabled={!canReset}
-            aria-label="Reset"
-            title="Reset (R)"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition hover:bg-white/20 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
-          >
-            <RotateCcw className="h-4 w-4" strokeWidth={2.25} />
-          </button>
+          {confirmingReset ? (
+            <div className="flex items-center gap-2 rounded-full border border-white/20 bg-white/10 py-1 pl-3 pr-1 text-xs font-medium">
+              <span>Reset?</span>
+              <button
+                type="button"
+                onClick={confirmReset}
+                aria-label="Yes, reset"
+                title="Yes, reset (R / Enter)"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-red-500/80 text-white transition hover:bg-red-500 active:scale-95"
+              >
+                <Check className="h-4 w-4" strokeWidth={2.5} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingReset(false)}
+                aria-label="Cancel reset"
+                title="Cancel (Esc)"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 active:scale-95"
+              >
+                <X className="h-4 w-4" strokeWidth={2.5} />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmingReset(true)}
+              disabled={!canReset}
+              aria-label="Reset"
+              title="Reset (R)"
+              className={ROUND_BTN}
+            >
+              <RotateCcw className="h-4 w-4" strokeWidth={2.25} />
+            </button>
+          )}
           <button
             type="button"
             onClick={onPlayPause}

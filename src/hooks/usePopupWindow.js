@@ -61,7 +61,7 @@ function mirrorStyles(sourceDoc, targetDoc) {
   return () => observer.disconnect();
 }
 
-export function usePopupWindow({ width = 340, height = 240 } = {}) {
+export function usePopupWindow({ width = 420, height = 300 } = {}) {
   const [popup, setPopup] = useState(null);
   const [supported, setSupported] = useState(false);
 
