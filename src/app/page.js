@@ -1303,6 +1303,8 @@ function HomeContent() {
         overlayOpacity={backgroundOverlayOpacity}
         textStyle={timerTextStyle}
         timerStyle={timerStyle}
+        remainingSeconds={remaining}
+        onAddMinutes={handleAddMinutes}
       />
       <Alarm ref={alarmRef} />
       {soundPrefsLoaded && (

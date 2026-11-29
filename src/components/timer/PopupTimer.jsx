@@ -109,6 +109,8 @@ export default function PopupTimer({
   overlayOpacity = 0,
   textStyle,
   timerStyle = "glass",
+  remainingSeconds,
+  onAddMinutes,
 }) {
   // Reset asks first: the button turns into "Reset? ✓ ✗".
   const [confirmingReset, setConfirmingReset] = useState(false);
@@ -164,6 +166,9 @@ export default function PopupTimer({
   const subtitle =
     mode === 0 && sessionName && sessionName !== "Untitled Session" ? sessionName : null;
   const faceProps = { mins, secs, pct, color, textStyle, ticking };
+  // Same rule as the main timer: offer +1/+5 in the last five minutes.
+  const showExtendButtons =
+    onAddMinutes && remainingSeconds != null && remainingSeconds > 0 && remainingSeconds <= 300;
 
   return createPortal(
     <div
@@ -235,6 +240,19 @@ export default function PopupTimer({
               <Play className="ml-0.5 h-5 w-5 fill-current" strokeWidth={0} />
             )}
           </button>
+          {showExtendButtons
+            ? [1, 5].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => onAddMinutes(m)}
+                  aria-label={`Add ${m} minute${m > 1 ? "s" : ""}`}
+                  className="rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs font-medium text-white transition hover:bg-white/20 active:scale-95"
+                >
+                  +{m}
+                </button>
+              ))
+            : null}
           {isTimesUp ? (
             <button
               type="button"
