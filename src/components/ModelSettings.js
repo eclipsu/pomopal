@@ -34,7 +34,7 @@ function ModelSettings({
   spaceTimerStyle = null,
   showEndTime = true,
   setShowEndTime,
-  clockFormat = "12h",
+  clockFormat = "system",
   setClockFormat,
 }) {
   const { user } = useUser();

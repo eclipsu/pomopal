@@ -4,15 +4,17 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import axiosClient from "@/utils/axios";
 import { useUser } from "@/hooks/useUser";
+import { BarChart3, Circle, Clock, Flame, Globe, Hourglass, Trophy } from "lucide-react";
+import ToggleGrid from "@/components/settings/ToggleGrid";
 
 const TOGGLES = [
-  { key: "profile_public", label: "Public profile (/username)" },
-  { key: "show_online_status", label: "Show online status" },
-  { key: "show_current_activity", label: "Show last active" },
-  { key: "show_daily_stats", label: "Show daily stats on profile" },
-  { key: "show_streak", label: "Show streak on profile" },
-  { key: "show_total_focus_time", label: "Show total focus time on profile" },
-  { key: "show_on_leaderboard", label: "Appear on leaderboard" },
+  { key: "profile_public", title: "Public profile", hint: "Anyone can view /username", icon: Globe },
+  { key: "show_online_status", title: "Online status", hint: "Show when you're online", icon: Circle },
+  { key: "show_current_activity", title: "Last active", hint: "Show when you were last here", icon: Clock },
+  { key: "show_daily_stats", title: "Daily stats", hint: "Today's focus on your profile", icon: BarChart3 },
+  { key: "show_streak", title: "Streak", hint: "Your streak on your profile", icon: Flame },
+  { key: "show_total_focus_time", title: "Total focus time", hint: "All-time focus on your profile", icon: Hourglass },
+  { key: "show_on_leaderboard", title: "Leaderboard", hint: "Appear on the global board", icon: Trophy },
 ];
 
 async function revalidateOwnProfile(username) {
@@ -75,33 +77,12 @@ export default function PrivacySettings() {
   if (!settings) return null;
 
   return (
-    <div className="mt-5">
-      <div className="h-px w-full bg-gray-200 mb-4" />
-      <h2 className="text-gray-400 text-sm font-semibold uppercase tracking-wider mb-3">
-        Privacy
-      </h2>
-      <div className="space-y-2">
-        {TOGGLES.map(({ key, label }) => (
-          <div key={key} className="flex items-center justify-between gap-3">
-            <span className="text-gray-600 text-sm">{label}</span>
-            <button
-              type="button"
-              onClick={() => toggle(key)}
-              disabled={saving === key}
-              aria-pressed={Boolean(settings[key])}
-              className={`relative h-5 w-10 shrink-0 rounded-full transition-colors duration-200 ${
-                settings[key] ? "bg-blue-500" : "bg-gray-300"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform duration-200 ${
-                  settings[key] ? "translate-x-5" : "translate-x-0"
-                }`}
-              />
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
+    <ToggleGrid
+      title="Privacy"
+      items={TOGGLES}
+      values={settings}
+      onToggle={toggle}
+      isDisabled={(key) => saving === key}
+    />
   );
 }

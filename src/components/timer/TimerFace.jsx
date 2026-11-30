@@ -297,7 +297,7 @@ export default function TimerFace({
   editable = false,
   onEditTime,
   showEndTime = true,
-  clockFormat = "12h",
+  clockFormat = "system",
 }) {
   const p = clamp01(progress);
   const animate = useProgressAnimation(p, totalSeconds);

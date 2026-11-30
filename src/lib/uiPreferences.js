@@ -10,17 +10,17 @@ export const DEFAULT_UI_PREFERENCES = {
   /** Show "ends at" time under the timer */
   showEndTime: true,
   /** End time clock: 12h | 24h | system (follow the device clock) */
-  clockFormat: "12h",
+  clockFormat: "system",
 };
 
 export const CLOCK_FORMATS = [
+  { value: "system", label: "System" },
   { value: "12h", label: "12-hour" },
   { value: "24h", label: "24-hour" },
-  { value: "system", label: "System" },
 ];
 
-/** Formats a time as "1:32 PM" (12h), "13:32" (24h), or per the device locale. */
-export function formatClockTime(date, clockFormat = "12h") {
+/** Formats a time per the device clock (system), as "1:32 PM" (12h), or "13:32" (24h). */
+export function formatClockTime(date, clockFormat = "system") {
   if (clockFormat === "system") {
     return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }

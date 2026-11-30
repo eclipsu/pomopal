@@ -1,15 +1,19 @@
 "use client";
 
+import { BellRing, Flame, Megaphone, PauseCircle, RotateCcw, Target, Trophy } from "lucide-react";
 import { useNotificationPreferences } from "@/hooks/useNotifications";
+import ToggleGrid from "@/components/settings/ToggleGrid";
+
+const APP_EMAIL = "App + email";
 
 const TOGGLES = [
-  { key: "streak_updates", label: "Streak & session updates (app + email)" },
-  { key: "streak_nudges", label: "Streak reminders & daily nudges (app + email)" },
-  { key: "pause_nudges", label: "Nudge me when I pause and don't come back (app only)" },
-  { key: "inactive_reminders", label: "Comeback reminders (app + email)" },
-  { key: "goal_updates", label: "Goals & focus milestones (app + email)" },
-  { key: "league_updates", label: "Leaderboard & weekly rank (app + email)" },
-  { key: "product_announcements", label: "Product announcements (app + email)" },
+  { key: "streak_updates", title: "Streak & sessions", hint: "Updates on your streak and sessions", badge: APP_EMAIL, icon: BellRing },
+  { key: "streak_nudges", title: "Streak reminders", hint: "Daily nudges to keep your streak", badge: APP_EMAIL, icon: Flame },
+  { key: "pause_nudges", title: "Pause nudges", hint: "When you pause and don't come back", badge: "App only", icon: PauseCircle },
+  { key: "inactive_reminders", title: "Comeback reminders", hint: "When you've been away a while", badge: APP_EMAIL, icon: RotateCcw },
+  { key: "goal_updates", title: "Goals & milestones", hint: "When you hit focus goals", badge: APP_EMAIL, icon: Target },
+  { key: "league_updates", title: "Leaderboard", hint: "Your weekly rank and changes", badge: APP_EMAIL, icon: Trophy },
+  { key: "product_announcements", title: "Announcements", hint: "New features and product news", badge: APP_EMAIL, icon: Megaphone },
 ];
 
 export default function NotificationSettings() {
@@ -18,32 +22,12 @@ export default function NotificationSettings() {
   if (isLoading || !preferences) return null;
 
   return (
-    <div className="mt-5">
-      <div className="h-px w-full bg-gray-200 mb-4" />
-      <h2 className="text-gray-400 text-sm font-semibold uppercase tracking-wider mb-3">
-        Notifications
-      </h2>
-      <div className="space-y-2">
-        {TOGGLES.filter(({ key }) => key in preferences).map(({ key, label }) => (
-          <div key={key} className="flex items-center justify-between">
-            <span className="text-gray-600 text-sm">{label}</span>
-            <button
-              type="button"
-              onClick={() => updatePreference(key, !preferences[key])}
-              disabled={saving}
-              className={`relative w-10 h-5 rounded-full transition-colors duration-200 ${
-                preferences[key] ? "bg-blue-500" : "bg-gray-300"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform duration-200 ${
-                  preferences[key] ? "translate-x-5" : "translate-x-0"
-                }`}
-              />
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
+    <ToggleGrid
+      title="Notifications"
+      items={TOGGLES.filter(({ key }) => key in preferences)}
+      values={preferences}
+      onToggle={(key) => updatePreference(key, !preferences[key])}
+      isDisabled={() => saving}
+    />
   );
 }
