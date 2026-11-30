@@ -8,7 +8,7 @@ export const BODY_FONT = { fontFamily: "var(--font-inter), system-ui, sans-serif
  * A titled grid of on/off tiles. Each item: { key, title, hint?, badge?, icon? }.
  * The whole tile is the switch, so it's an easy target on phones.
  */
-export default function ToggleGrid({ title, items, values, onToggle, isDisabled }) {
+export default function ToggleGrid({ title, items, values, onToggle, isDisabled, columns = 2 }) {
   return (
     <section className="mt-5" style={BODY_FONT}>
       <div className="mb-4 h-px w-full bg-gray-200" />
@@ -18,7 +18,7 @@ export default function ToggleGrid({ title, items, values, onToggle, isDisabled 
       >
         {title}
       </h2>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className={`grid grid-cols-1 gap-2 ${columns === 2 ? "sm:grid-cols-2" : ""}`}>
         {items.map(({ key, title: label, hint, badge, icon: Icon }) => {
           const on = Boolean(values[key]);
           const disabled = Boolean(isDisabled?.(key));
@@ -31,7 +31,7 @@ export default function ToggleGrid({ title, items, values, onToggle, isDisabled 
               aria-label={hint ? `${label}: ${hint}` : label}
               disabled={disabled}
               onClick={() => onToggle(key)}
-              className={`group flex min-h-[4.25rem] items-start gap-3 rounded-xl border p-3 text-left transition-colors disabled:cursor-wait disabled:opacity-60 ${
+              className={`group flex min-h-[4.25rem] items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
                 on
                   ? "border-blue-200 bg-blue-50/70 hover:border-blue-300"
                   : "border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50"

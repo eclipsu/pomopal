@@ -6,7 +6,6 @@ import { AlertCircle, CheckCircle } from "lucide-react";
 import PrivacySettings from "./PrivacySettings";
 import NotificationSettings from "./NotificationSettings";
 import SoundSettings from "./SoundSettings";
-import AvatarSettings from "./AvatarSettings";
 import { useDismiss } from "@/hooks/useDismiss";
 import { TIMER_STYLES } from "@/lib/timerStyles";
 import TimerStyleIcon from "@/components/timer/TimerStyleIcon";
@@ -301,33 +300,34 @@ function ModelSettings({
 
           <SoundSettings />
 
-          {user && <AvatarSettings />}
-
           <div className="mt-5">
             <div className="h-px w-full bg-gray-200 mb-4" />
-            <label className="flex items-center justify-between gap-4 cursor-pointer">
-              <span className="text-sm font-medium text-gray-700">
-                Hide UI while focusing
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={hideChromeWhileFocusing}
-                onClick={() =>
-                  setHideChromeWhileFocusing?.(!hideChromeWhileFocusing)
-                }
-                className={`relative h-5 w-10 shrink-0 rounded-full transition-colors ${
-                  hideChromeWhileFocusing ? "bg-blue-500" : "bg-gray-300"
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                    hideChromeWhileFocusing ? "translate-x-5" : "translate-x-0"
+            {/* Logged-in users find this in the account dialog instead. */}
+            {!user && (
+              <label className="flex items-center justify-between gap-4 cursor-pointer">
+                <span className="text-sm font-medium text-gray-700">
+                  Hide UI while focusing
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={hideChromeWhileFocusing}
+                  onClick={() =>
+                    setHideChromeWhileFocusing?.(!hideChromeWhileFocusing)
+                  }
+                  className={`relative h-5 w-10 shrink-0 rounded-full transition-colors ${
+                    hideChromeWhileFocusing ? "bg-blue-500" : "bg-gray-300"
                   }`}
-                />
-              </button>
-            </label>
-            <label className="mt-3 flex items-center justify-between gap-4 cursor-pointer">
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                      hideChromeWhileFocusing ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+              </label>
+            )}
+            <label className={`${user ? "" : "mt-3 "}flex items-center justify-between gap-4 cursor-pointer`}>
               <span className="text-sm font-medium text-gray-700">
                 Hide footer
               </span>

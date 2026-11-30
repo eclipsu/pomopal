@@ -8,8 +8,25 @@ import Link from "next/link";
 import { useUser } from "@/hooks/useUser";
 import Button from "./Button";
 import axiosClient from "../utils/axios";
+import { EyeOff } from "lucide-react";
+import AvatarSettings from "./AvatarSettings";
+import ToggleGrid from "./settings/ToggleGrid";
 
-function SignOut({ setOpenSettings, openSettings }) {
+const FOCUS_TOGGLES = [
+  {
+    key: "hideChromeWhileFocusing",
+    title: "Hide UI while focusing",
+    hint: "Fade the nav, footer and tabs while the timer runs",
+    icon: EyeOff,
+  },
+];
+
+function SignOut({
+  setOpenSettings,
+  openSettings,
+  hideChromeWhileFocusing = false,
+  setHideChromeWhileFocusing,
+}) {
   const { user, logout } = useUser();
   const [isLoading, setIsLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -55,7 +72,7 @@ function SignOut({ setOpenSettings, openSettings }) {
         role="dialog"
         aria-modal="true"
         aria-label="Account"
-        className="w-11/12 max-w-xl rounded-md bg-white p-5 sm:w-86"
+        className="max-h-[90vh] w-11/12 max-w-xl overflow-y-auto rounded-md bg-white p-5 sm:w-86"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between text-gray-400">
@@ -81,6 +98,22 @@ function SignOut({ setOpenSettings, openSettings }) {
         </div>
 
         <div className="my-5 h-1 w-full bg-gray-400" />
+
+        <div className="-mt-5">
+          <AvatarSettings divider={false} />
+        </div>
+
+        {setHideChromeWhileFocusing ? (
+          <ToggleGrid
+            title="Focus"
+            items={FOCUS_TOGGLES}
+            values={{ hideChromeWhileFocusing }}
+            onToggle={() => setHideChromeWhileFocusing(!hideChromeWhileFocusing)}
+            columns={1}
+          />
+        ) : null}
+
+        <div className="mb-5 mt-5 h-px w-full bg-gray-200" />
 
         {profileHref ? (
           <Link

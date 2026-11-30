@@ -4,12 +4,13 @@ import { useState } from "react";
 import ProfilePictureUploader from "./ProfilePictureUploader";
 import { useUser } from "@/hooks/useUser";
 import axiosClient from "@/utils/axios";
+import { HEADING_FONT } from "@/components/settings/ToggleGrid";
 
 /**
  * Change avatar for any logged-in user (email or Google).
  * Uploads cropped image → Nest → S3 WebP.
  */
-export default function AvatarSettings({ compact = false }) {
+export default function AvatarSettings({ compact = false, divider = true }) {
   const { user, refetch } = useUser();
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -41,8 +42,11 @@ export default function AvatarSettings({ compact = false }) {
     <div className={compact ? "mt-4" : "mt-5"}>
       {!compact ? (
         <>
-          <div className="mb-4 h-px w-full bg-gray-200" />
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+          {divider ? <div className="mb-4 h-px w-full bg-gray-200" /> : null}
+          <h2
+            className="mb-3 text-[0.8rem] font-semibold uppercase tracking-[0.14em] text-gray-400"
+            style={HEADING_FONT}
+          >
             Profile photo
           </h2>
         </>

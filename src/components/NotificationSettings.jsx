@@ -2,6 +2,7 @@
 
 import { BellRing, Flame, Megaphone, PauseCircle, RotateCcw, Target, Trophy } from "lucide-react";
 import { useNotificationPreferences } from "@/hooks/useNotifications";
+import { useOptimisticToggles } from "@/hooks/useOptimisticToggles";
 import ToggleGrid from "@/components/settings/ToggleGrid";
 
 const APP_EMAIL = "App + email";
@@ -17,17 +18,17 @@ const TOGGLES = [
 ];
 
 export default function NotificationSettings() {
-  const { preferences, isLoading, updatePreference, saving } = useNotificationPreferences();
+  const { preferences, isLoading, savePreference } = useNotificationPreferences();
+  const { values, toggle } = useOptimisticToggles(preferences, savePreference);
 
-  if (isLoading || !preferences) return null;
+  if (isLoading || !values) return null;
 
   return (
     <ToggleGrid
       title="Notifications"
-      items={TOGGLES.filter(({ key }) => key in preferences)}
-      values={preferences}
-      onToggle={(key) => updatePreference(key, !preferences[key])}
-      isDisabled={() => saving}
+      items={TOGGLES.filter(({ key }) => key in values)}
+      values={values}
+      onToggle={toggle}
     />
   );
 }

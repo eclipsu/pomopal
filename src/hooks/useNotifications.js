@@ -121,5 +121,12 @@ export function useNotificationPreferences() {
     isLoading: query.isLoading,
     updatePreference: (key, value) => update.mutate({ [key]: value }),
     saving: update.isPending,
+    /** Resolves once the server accepts it; keeps the cache in step. */
+    savePreference: async (key, value) => {
+      await axiosClient.patch("/notifications/preferences", { [key]: value });
+      queryClient.setQueryData(["notifications", "preferences"], (old) =>
+        old ? { ...old, [key]: value } : old,
+      );
+    },
   };
 }

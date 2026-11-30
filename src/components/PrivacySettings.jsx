@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import axiosClient from "@/utils/axios";
 import { useUser } from "@/hooks/useUser";
 import { BarChart3, Circle, Clock, Flame, Globe, Hourglass, Trophy } from "lucide-react";
 import ToggleGrid from "@/components/settings/ToggleGrid";
+import { useOptimisticToggles } from "@/hooks/useOptimisticToggles";
 
 const TOGGLES = [
   { key: "profile_public", title: "Public profile", hint: "Anyone can view /username", icon: Globe },
@@ -31,58 +32,46 @@ async function revalidateOwnProfile(username) {
   }
 }
 
+const PROFILE_KEYS = new Set([
+  "profile_public",
+  "show_daily_stats",
+  "show_streak",
+  "show_total_focus_time",
+]);
+
 export default function PrivacySettings() {
   const { user } = useUser();
   const queryClient = useQueryClient();
-  const [settings, setSettings] = useState(null);
-  const [saving, setSaving] = useState(null);
+  const [serverSettings, setServerSettings] = useState(null);
 
   useEffect(() => {
     axiosClient
       .get("/privacy")
-      .then(({ data }) => setSettings(data))
+      .then(({ data }) => setServerSettings(data))
       .catch(() => {});
   }, []);
 
-  const toggle = async (key) => {
-    const prev = settings;
-    const next = { ...settings, [key]: !settings[key] };
-    setSettings(next);
-    setSaving(key);
-    try {
-      await axiosClient.patch("/privacy", { [key]: next[key] });
-      queryClient.setQueryData(["privacy"], next);
+  const save = useCallback(
+    (key, value) => axiosClient.patch("/privacy", { [key]: value }),
+    [],
+  );
+
+  const onSaved = useCallback(
+    (key, value) => {
+      queryClient.setQueryData(["privacy"], (old) => (old ? { ...old, [key]: value } : old));
       queryClient.invalidateQueries({ queryKey: ["privacy"] });
       if (key === "show_on_leaderboard") {
-        queryClient.invalidateQueries({
-          queryKey: ["leaderboard", "global", "alltime"],
-        });
+        queryClient.invalidateQueries({ queryKey: ["leaderboard", "global", "alltime"] });
       }
       // Profile visibility / stats affect the public /username page.
-      if (
-        key === "profile_public" ||
-        key === "show_daily_stats" ||
-        key === "show_streak" ||
-        key === "show_total_focus_time"
-      ) {
-        await revalidateOwnProfile(user?.username);
-      }
-    } catch {
-      setSettings(prev);
-    } finally {
-      setSaving(null);
-    }
-  };
-
-  if (!settings) return null;
-
-  return (
-    <ToggleGrid
-      title="Privacy"
-      items={TOGGLES}
-      values={settings}
-      onToggle={toggle}
-      isDisabled={(key) => saving === key}
-    />
+      if (PROFILE_KEYS.has(key)) void revalidateOwnProfile(user?.username);
+    },
+    [queryClient, user?.username],
   );
+
+  const { values, toggle } = useOptimisticToggles(serverSettings, save, onSaved);
+
+  if (!values) return null;
+
+  return <ToggleGrid title="Privacy" items={TOGGLES} values={values} onToggle={toggle} />;
 }

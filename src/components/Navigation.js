@@ -79,6 +79,8 @@ function Navigation({
   spaceSettingsOpen,
   pageFullscreen = false,
   onTogglePageFullscreen,
+  hideChromeWhileFocusing = false,
+  setHideChromeWhileFocusing,
 }) {
   const { user, loading: authLoading, sessionLikely } = useUser();
   const [openSignOut, setOpenSignOut] = useState(false);
@@ -373,7 +375,12 @@ function Navigation({
       ) : null}
 
       {user ? (
-        <SignOut openSettings={openSignOut} setOpenSettings={setOpenSignOut} />
+        <SignOut
+          openSettings={openSignOut}
+          setOpenSettings={setOpenSignOut}
+          hideChromeWhileFocusing={hideChromeWhileFocusing}
+          setHideChromeWhileFocusing={setHideChromeWhileFocusing}
+        />
       ) : null}
     </nav>
   );
