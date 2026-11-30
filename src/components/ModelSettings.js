@@ -111,31 +111,35 @@ function ModelSettings({
       <div>
         <div
           ref={panelRef}
-          className={`p-5 rounded-md max-w-xl max-h-[90vh] overflow-y-auto bg-white absolute z-50 sm:w-86 w-11/12 left-1/2 top-1/2 ${openSettings ? "" : "hidden"}`}
+          className={`settings-scroll p-5 rounded-md max-w-xl max-h-[90vh] overflow-y-auto bg-white absolute z-50 sm:w-86 w-11/12 left-1/2 top-1/2 ${openSettings ? "" : "hidden"}`}
           style={{ transform: "translate(-50%, -50%)" }}
         >
-          <div className="text-gray-400 flex justify-between items-center">
-            {!user ? (
-              <span className="w-10" aria-hidden />
-            ) : user.avatar ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                className="w-10 h-10 rounded-full object-cover"
-                src={user.avatar}
-                alt={user.name || "User"}
-              />
-            ) : (
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-200 text-sm font-semibold text-gray-600">
-                {user?.name ? user.name[0].toUpperCase() : "U"}
-              </span>
-            )}
-            <h1 className="uppercase font-bold tracking-wider">
-              {user ? `${user.name || "User"}'s SETTINGS` : "SETTINGS"}
-            </h1>
-            <FiX className="text-2xl cursor-pointer" onClick={() => setOpenSettings(false)} />
-          </div>
+          {/* Header stays pinned while the rest of the panel scrolls. */}
+          <div className="sticky -top-5 z-20 -mx-5 -mt-5 bg-white px-5 pt-5">
+            <div className="text-gray-400 flex justify-between items-center">
+              {!user ? (
+                <span className="w-10" aria-hidden />
+              ) : user.avatar ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  className="w-10 h-10 rounded-full object-cover"
+                  src={user.avatar}
+                  alt={user.name || "User"}
+                />
+              ) : (
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-200 text-sm font-semibold text-gray-600">
+                  {user?.name ? user.name[0].toUpperCase() : "U"}
+                </span>
+              )}
+              <h1 className="uppercase font-bold tracking-wider">
+                {user ? `${user.name || "User"}'s SETTINGS` : "SETTINGS"}
+              </h1>
+              <FiX className="text-2xl cursor-pointer" onClick={() => setOpenSettings(false)} />
+            </div>
 
-          <div className="h-1 w-full bg-gray-400 my-5"></div>
+            <div className="h-1 w-full bg-gray-400 mt-5"></div>
+          </div>
+          <div className="h-5" aria-hidden />
 
           {!user && (
             <p className="-mt-2 mb-4 text-xs text-gray-400">
