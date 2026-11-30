@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { formatClockTime } from "@/lib/uiPreferences";
 
 /**
  * Timer faces. All take the same inputs; `progress` is the fraction of the
@@ -192,35 +193,48 @@ function TimeDigits({ mins, secs, editable, onEditTime, className = "", style })
   );
 }
 
-function DigitalFace({ mins, secs, textStyle, editable, onEditTime }) {
+/** "🔔 1:32 PM" — when the session will end. Empty (but same height) when hidden. */
+function EndTime({ endsAt, ticking, className = "" }) {
   return (
-    <p
-      className="m-0 max-w-full min-w-[7ch] text-center font-bold tabular-nums tracking-normal sm:min-w-[9ch] md:min-w-[10ch]"
-      style={{ ...textStyle, fontFamily: textStyle?.fontFamily || DEFAULT_TIMER_FONT }}
+    <span
+      className={`flex h-5 items-center justify-center gap-1 text-sm tabular-nums transition-opacity ${
+        ticking ? "opacity-60" : "opacity-40"
+      } ${className}`}
     >
-      <TimeDigits
-        mins={mins}
-        secs={secs}
-        editable={editable}
-        onEditTime={onEditTime}
-        className="tabular-nums"
-        style={{ font: "inherit", letterSpacing: "inherit" }}
-      />
-    </p>
+      {endsAt ? (
+        <>
+          <BellIcon /> {endsAt}
+        </>
+      ) : null}
+    </span>
   );
 }
 
-function GlassFace({ mins, secs, progress, ticking, remainingSeconds, textStyle, animate, editable, onEditTime }) {
+function DigitalFace({ mins, secs, textStyle, editable, onEditTime, endsAt, ticking }) {
+  return (
+    <div className="flex flex-col items-center" style={{ color: textStyle?.color }}>
+      <p
+        className="m-0 max-w-full min-w-[7ch] text-center font-bold tabular-nums tracking-normal sm:min-w-[9ch] md:min-w-[10ch]"
+        style={{ ...textStyle, fontFamily: textStyle?.fontFamily || DEFAULT_TIMER_FONT }}
+      >
+        <TimeDigits
+          mins={mins}
+          secs={secs}
+          editable={editable}
+          onEditTime={onEditTime}
+          className="tabular-nums"
+          style={{ font: "inherit", letterSpacing: "inherit" }}
+        />
+      </p>
+      {endsAt ? <EndTime endsAt={endsAt} ticking={ticking} className="-mt-1" /> : null}
+    </div>
+  );
+}
+
+function GlassFace({ mins, secs, progress, ticking, textStyle, animate, editable, onEditTime, endsAt }) {
   const r = 92;
   const c = 2 * Math.PI * r;
   const color = textStyle?.color || "#fff";
-  const endsAt =
-    remainingSeconds != null
-      ? new Date(Date.now() + remainingSeconds * 1000).toLocaleTimeString([], {
-          hour: "numeric",
-          minute: "2-digit",
-        })
-      : null;
 
   return (
     <div className="relative" style={{ width: SVG_BOX, height: SVG_BOX }}>
@@ -256,17 +270,7 @@ function GlassFace({ mins, secs, progress, ticking, remainingSeconds, textStyle,
             fontFamily: textStyle?.fontFamily || DEFAULT_TIMER_FONT,
           }}
         />
-        <span
-          className={`mt-1 flex h-5 items-center gap-1 text-sm tabular-nums transition-opacity ${
-            ticking ? "opacity-60" : "opacity-40"
-          }`}
-        >
-          {endsAt ? (
-            <>
-              <BellIcon /> {endsAt}
-            </>
-          ) : null}
-        </span>
+        <EndTime endsAt={endsAt} ticking={ticking} className="mt-1" />
       </div>
     </div>
   );
@@ -292,10 +296,16 @@ export default function TimerFace({
   textStyle,
   editable = false,
   onEditTime,
+  showEndTime = true,
+  clockFormat = "12h",
 }) {
   const p = clamp01(progress);
   const animate = useProgressAnimation(p, totalSeconds);
-  const props = { mins, secs, progress: p, totalSeconds, remainingSeconds, ticking, mode, textStyle, animate, editable, onEditTime };
+  const endsAt =
+    showEndTime && remainingSeconds != null
+      ? formatClockTime(new Date(Date.now() + remainingSeconds * 1000), clockFormat)
+      : null;
+  const props = { mins, secs, progress: p, totalSeconds, ticking, mode, textStyle, animate, editable, onEditTime, endsAt };
   const face = timerStyle === "digital" ? <DigitalFace {...props} /> : <GlassFace {...props} />;
 
   return (

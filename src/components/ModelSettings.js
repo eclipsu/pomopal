@@ -11,6 +11,7 @@ import { useDismiss } from "@/hooks/useDismiss";
 import { TIMER_STYLES } from "@/lib/timerStyles";
 import TimerStyleIcon from "@/components/timer/TimerStyleIcon";
 import { DEFAULT_LONG_BREAK_INTERVAL } from "@/lib/pomodoroCycle";
+import { CLOCK_FORMATS } from "@/lib/uiPreferences";
 
 function ModelSettings({
   pomodoro,
@@ -31,6 +32,10 @@ function ModelSettings({
   timerStyle = "glass",
   setTimerStyle,
   spaceTimerStyle = null,
+  showEndTime = true,
+  setShowEndTime,
+  clockFormat = "12h",
+  setClockFormat,
 }) {
   const { user } = useUser();
   const [isLoading, setIsLoading] = useState(false);
@@ -241,6 +246,57 @@ function ModelSettings({
                 </button>
               ))}
             </div>
+
+            <label className="mt-4 flex items-center justify-between gap-4 cursor-pointer">
+              <span className="text-sm font-medium text-gray-700">Show end time</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showEndTime}
+                onClick={() => setShowEndTime?.(!showEndTime)}
+                className={`relative h-5 w-10 shrink-0 rounded-full transition-colors ${
+                  showEndTime ? "bg-blue-500" : "bg-gray-300"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                    showEndTime ? "translate-x-5" : "translate-x-0"
+                  }`}
+                />
+              </button>
+            </label>
+            <p className="mt-1 text-xs text-gray-400">
+              Shows when the timer will finish, like 1:32 PM.
+            </p>
+
+            {showEndTime && (
+              <div className="mt-3 flex items-center justify-between gap-4">
+                <span className="text-sm text-gray-500">Clock format</span>
+                <div
+                  className="flex rounded-lg border border-gray-200 p-0.5"
+                  role="radiogroup"
+                  aria-label="End time clock format"
+                >
+                  {CLOCK_FORMATS.map((f) => (
+                    <button
+                      key={f.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={clockFormat === f.value}
+                      title={f.value === "system" ? "Follow this device's clock setting" : undefined}
+                      onClick={() => setClockFormat?.(f.value)}
+                      className={`rounded-md px-2.5 py-1 text-xs transition ${
+                        clockFormat === f.value
+                          ? "bg-blue-500 text-white"
+                          : "text-gray-600 hover:bg-gray-100"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <SoundSettings />

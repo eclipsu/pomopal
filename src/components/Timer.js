@@ -47,6 +47,8 @@ export default function PomodoroTimer({
   pageFullscreen = false,
   onExitPageFullscreen,
   timerStyle = "glass",
+  showEndTime = true,
+  clockFormat = "12h",
   progress = 1,
   totalSeconds = 0,
   hasStarted = false,
@@ -187,6 +189,8 @@ export default function PomodoroTimer({
             progress={progress}
             totalSeconds={totalSeconds}
             remainingSeconds={remainingSeconds}
+            showEndTime={showEndTime}
+            clockFormat={clockFormat}
             ticking={ticking}
             mode={selected}
             textStyle={textStyle}

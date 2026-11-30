@@ -281,6 +281,8 @@ function HomeContent() {
     Boolean(readUiPreferences().hideChromeWhileFocusing),
   );
   const [hideFooter, setHideFooterState] = useState(() => Boolean(readUiPreferences().hideFooter));
+  const [showEndTime, setShowEndTimeState] = useState(() => readUiPreferences().showEndTime);
+  const [clockFormat, setClockFormatState] = useState(() => readUiPreferences().clockFormat);
   const alarmRevokeRef = useRef(null);
   const alarmStopTimerRef = useRef(null);
   const homeMountedRef = useRef(true);
@@ -304,6 +306,16 @@ function HomeContent() {
       ...readUiPreferences(),
       hideChromeWhileFocusing: enabled,
     });
+  }, []);
+
+  const setShowEndTime = useCallback((enabled) => {
+    setShowEndTimeState(enabled);
+    writeUiPreferences({ ...readUiPreferences(), showEndTime: enabled });
+  }, []);
+
+  const setClockFormat = useCallback((format) => {
+    setClockFormatState(format);
+    writeUiPreferences({ ...readUiPreferences(), clockFormat: format });
   }, []);
 
   const setHideFooter = useCallback((enabled) => {
@@ -1254,6 +1266,8 @@ function HomeContent() {
               pageFullscreen={pageFullscreen}
               onExitPageFullscreen={exitPageFullscreen}
               timerStyle={timerStyle}
+              showEndTime={showEndTime}
+              clockFormat={clockFormat}
               progress={timerProgress}
               totalSeconds={totalSeconds}
               hasStarted={remaining != null}
@@ -1338,6 +1352,10 @@ function HomeContent() {
         setHideChromeWhileFocusing={setHideChromeWhileFocusing}
         hideFooter={hideFooter}
         setHideFooter={setHideFooter}
+        showEndTime={showEndTime}
+        setShowEndTime={setShowEndTime}
+        clockFormat={clockFormat}
+        setClockFormat={setClockFormat}
       />
       <ModelStatistics openSettings={showStats} setOpenSettings={setShowStats} />
 
