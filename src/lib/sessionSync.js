@@ -243,8 +243,9 @@ export async function flush() {
         op.attempts = (op.attempts ?? 0) + 1;
         const status = err?.response?.status;
 
-        if (status === 404 && op.kind === "pause") {
-          // Older backend without the pause endpoint.
+        if (status === 404 && (op.kind === "pause" || op.kind === "resume")) {
+          // Older backend without the pause/resume endpoints. They only drive
+          // the pause nudge, so the session itself is fine — skip quietly.
           outbox.shift();
           persist();
           settle(op.opId, false, err);
