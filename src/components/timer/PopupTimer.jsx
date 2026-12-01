@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Pause, Play, RotateCcw, X } from "lucide-react";
+import { Bell, Check, Pause, Play, RotateCcw, X } from "lucide-react";
+import { formatClockTime } from "@/lib/uiPreferences";
 
 const MODE_LABELS = ["Focus", "Short break", "Long break"];
 const DEFAULT_TIMER_FONT = "var(--font-space-grotesk), system-ui, sans-serif";
@@ -11,7 +12,24 @@ const CONFIRM_TIMEOUT_MS = 4000;
 /** Ring size: leaves room for the buttons underneath. */
 const RING_BOX = "min(62vh, 78vw)";
 
-function DigitalPopupFace({ mins, secs, pct, color, textStyle, ticking }) {
+/** "🔔 1:32 PM" — when the session will end, same as the main timer. */
+function PopupEndTime({ endsAt, ticking, color, fontSize }) {
+  if (!endsAt) return null;
+  return (
+    <div
+      className={`flex items-center justify-center gap-1 tabular-nums leading-none transition-opacity ${
+        ticking ? "opacity-60" : "opacity-40"
+      }`}
+      style={{ color, fontSize }}
+      title="Timer ends at"
+    >
+      <Bell className="h-[1em] w-[1em] fill-current" strokeWidth={0} aria-hidden />
+      {endsAt}
+    </div>
+  );
+}
+
+function DigitalPopupFace({ mins, secs, pct, color, textStyle, ticking, endsAt }) {
   return (
     <>
       <div
@@ -28,6 +46,7 @@ function DigitalPopupFace({ mins, secs, pct, color, textStyle, ticking }) {
       >
         {mins}:{secs}
       </div>
+      <PopupEndTime endsAt={endsAt} ticking={ticking} color={color} fontSize="min(4vw, 5vh)" />
       <div className="h-1 w-full max-w-[85%] overflow-hidden rounded-full bg-white/15">
         <div
           className="h-full rounded-full"
@@ -42,7 +61,7 @@ function DigitalPopupFace({ mins, secs, pct, color, textStyle, ticking }) {
   );
 }
 
-function GlassPopupFace({ mins, secs, pct, color, textStyle, ticking }) {
+function GlassPopupFace({ mins, secs, pct, color, textStyle, ticking, endsAt }) {
   const r = 92;
   const c = 2 * Math.PI * r;
   return (
@@ -67,17 +86,27 @@ function GlassPopupFace({ mins, secs, pct, color, textStyle, ticking }) {
           style={{ transition: ticking ? "stroke-dashoffset 1s linear" : "none" }}
         />
       </svg>
-      <div
-        className="absolute inset-0 flex items-center justify-center font-semibold tabular-nums leading-none"
-        style={{
-          ...textStyle,
-          color,
-          fontFamily: textStyle?.fontFamily || DEFAULT_TIMER_FONT,
-          fontSize: `calc(${RING_BOX} * ${String(mins).length > 2 ? 0.19 : 0.24})`,
-          letterSpacing: "-0.01em",
-        }}
-      >
-        {mins}:{secs}
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <div
+          className="font-semibold tabular-nums leading-none"
+          style={{
+            ...textStyle,
+            color,
+            fontFamily: textStyle?.fontFamily || DEFAULT_TIMER_FONT,
+            fontSize: `calc(${RING_BOX} * ${String(mins).length > 2 ? 0.19 : 0.24})`,
+            letterSpacing: "-0.01em",
+          }}
+        >
+          {mins}:{secs}
+        </div>
+        <div className="mt-[2%]">
+          <PopupEndTime
+            endsAt={endsAt}
+            ticking={ticking}
+            color={color}
+            fontSize={`calc(${RING_BOX} * 0.06)`}
+          />
+        </div>
       </div>
     </div>
   );
@@ -111,6 +140,8 @@ export default function PopupTimer({
   timerStyle = "glass",
   remainingSeconds,
   onAddMinutes,
+  showEndTime = true,
+  clockFormat = "system",
 }) {
   // Reset asks first: the button turns into "Reset? ✓ ✗".
   const [confirmingReset, setConfirmingReset] = useState(false);
@@ -165,7 +196,11 @@ export default function PopupTimer({
   const color = textStyle?.color || "#fff";
   const subtitle =
     mode === 0 && sessionName && sessionName !== "Untitled Session" ? sessionName : null;
-  const faceProps = { mins, secs, pct, color, textStyle, ticking };
+  const endsAt =
+    showEndTime && remainingSeconds != null
+      ? formatClockTime(new Date(Date.now() + remainingSeconds * 1000), clockFormat)
+      : null;
+  const faceProps = { mins, secs, pct, color, textStyle, ticking, endsAt };
   // Same rule as the main timer: offer +1/+5 in the last five minutes.
   const showExtendButtons =
     onAddMinutes && remainingSeconds != null && remainingSeconds > 0 && remainingSeconds <= 300;

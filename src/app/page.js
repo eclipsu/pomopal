@@ -1321,6 +1321,8 @@ function HomeContent() {
         timerStyle={timerStyle}
         remainingSeconds={remaining}
         onAddMinutes={handleAddMinutes}
+        showEndTime={showEndTime}
+        clockFormat={clockFormat}
       />
       <Alarm ref={alarmRef} />
       {soundPrefsLoaded && (
