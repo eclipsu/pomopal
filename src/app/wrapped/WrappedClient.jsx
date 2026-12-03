@@ -23,7 +23,6 @@ function Shell({ image, title, children }) {
 }
 
 const linkCls = "inline-block rounded-full bg-[#c6f432] px-5 py-2.5 font-semibold text-black transition hover:brightness-110";
-const ghostCls = "inline-block rounded-full border border-white/30 px-5 py-2.5 font-semibold transition hover:bg-white/10";
 
 export default function WrappedClient() {
   const params = useSearchParams();
@@ -51,7 +50,6 @@ export default function WrappedClient() {
         <p>Sign in to see your Pomopal Wrapped — hours, streaks, top subjects and your focus personality.</p>
         <div className="mt-6 flex justify-center gap-3">
           <Link href="/login?returnTo=/wrapped" className={linkCls}>Sign in</Link>
-          <Link href="/wrapped?demo=1" className={ghostCls}>See a demo</Link>
         </div>
       </Shell>
     );
@@ -69,7 +67,6 @@ export default function WrappedClient() {
       </p>
       <div className="mt-6 flex justify-center gap-3">
         <Link href="/" className={linkCls}>Back to timer</Link>
-        <Link href="/wrapped?demo=1" className={ghostCls}>See a demo</Link>
       </div>
     </Shell>
   );

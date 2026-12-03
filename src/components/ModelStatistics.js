@@ -17,6 +17,7 @@ import { usePrivacy } from "@/hooks/usePrivacy";
 import { getWeekRange, datesInRange, todayYmdInTz } from "@/lib/weekDates";
 import { STYLES } from "@/components/StreakIndicator";
 import { useDismiss } from "@/hooks/useDismiss";
+import { useWrappedYears } from "@/hooks/useWrapped";
 
 const ACCENT = "#6366f1";
 const BASE = "#cbd5e1";
@@ -146,6 +147,9 @@ function ModelStatistics({ setOpenSettings, openSettings }) {
   } = useWeeklyAnalytics(from, to, weekOffset, {
     enabled: openSettings && !guest,
   });
+
+  const { data: wrappedYears } = useWrappedYears({ enabled: openSettings && !guest });
+  const latestWrapped = wrappedYears?.[0]?.year;
 
   const {
     data: allTimeMinutes = 0,
@@ -435,6 +439,16 @@ function ModelStatistics({ setOpenSettings, openSettings }) {
             );
           })}
         </div>
+
+        {latestWrapped && (
+          <Link
+            href="/wrapped"
+            className="mt-3 flex shrink-0 items-center justify-between rounded-lg bg-gradient-to-r from-[#1b1035] via-[#5b21b6] to-[#db2777] px-3 py-2 text-white transition hover:brightness-110"
+          >
+            <span className="text-xs font-semibold sm:text-sm">Your {latestWrapped} Wrapped is ready</span>
+            <span className="text-xs font-bold text-[#c6f432] sm:text-sm">Open →</span>
+          </Link>
+        )}
 
         <div className="my-3 h-px w-full shrink-0 bg-gray-200 sm:my-5" />
 

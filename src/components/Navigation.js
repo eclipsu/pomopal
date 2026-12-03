@@ -12,6 +12,7 @@ import {
   Paintbrush,
   Settings,
   Shield,
+  Sparkles,
   Trophy,
   Users,
   X,
@@ -20,6 +21,7 @@ import SignOut from "./SignOut";
 import PomopalIcon from "./PomopalIcon";
 import { useUser } from "@/hooks/useUser";
 import StreakIndicator from "@/components/StreakIndicator";
+import { useWrappedYears } from "@/hooks/useWrapped";
 
 function NavIconButton({
   label,
@@ -87,6 +89,9 @@ function Navigation({
   const [menuOpen, setMenuOpen] = useState(false);
   const navRef = useRef(null);
   const showLoggedInShell = Boolean(user) || authLoading || sessionLikely;
+  // Only people who actually have a Wrapped see the entry point.
+  const { data: wrappedYears } = useWrappedYears();
+  const wrappedYear = wrappedYears?.[0]?.year;
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -152,6 +157,16 @@ function Navigation({
       {user ? (
         <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-2">
           <div className="hidden items-center gap-1.5 md:flex lg:gap-2">
+            {wrappedYear ? (
+              <Link
+                href="/wrapped"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#5b21b6] via-[#db2777] to-[#f59e0b] px-3 text-sm font-semibold text-white shadow-[0_0_18px_rgba(219,39,119,0.45)] transition hover:brightness-110"
+                title={`Your ${wrappedYear} Wrapped`}
+              >
+                <Sparkles className="h-[16px] w-[16px]" strokeWidth={2} />
+                <span>{wrappedYear} Wrapped</span>
+              </Link>
+            ) : null}
             <Link
               href="/spaces"
               className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white"
@@ -316,6 +331,14 @@ function Navigation({
           aria-label="Main menu"
         >
           <div className="overflow-hidden rounded-xl border border-white/10 bg-gray-900 p-2 shadow-2xl ring-1 ring-black/20">
+            {wrappedYear ? (
+              <MobileMenuItem
+                label={`Your ${wrappedYear} Wrapped ✨`}
+                href="/wrapped"
+                icon={Sparkles}
+                onClick={closeMenu}
+              />
+            ) : null}
             <MobileMenuItem
               label="Spaces"
               href="/spaces"
