@@ -8,6 +8,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
+  Award,
   ArrowLeft,
   Bell,
   FileImage,
@@ -33,6 +34,7 @@ import TemplateTestModal from "@/components/admin/TemplateTestModal";
 import TestSendPanel from "@/components/admin/TestSendPanel";
 import ReviveStreakPanel from "@/components/admin/ReviveStreakPanel";
 import StreakPausesPanel from "@/components/admin/StreakPausesPanel";
+import BadgesPanel from "@/components/admin/BadgesPanel";
 import AnnouncementPanel from "@/components/admin/AnnouncementPanel";
 import ImageLibraryPanel from "@/components/admin/ImageLibraryPanel";
 import BlogImagesPanel from "@/components/admin/BlogImagesPanel";
@@ -68,6 +70,12 @@ const NAV = [
     items: [
       { id: "revive", label: "Revive streak", Icon: Flame, title: "Revive streak", subtitle: "Restore a user's broken streak" },
       { id: "pauses", label: "Streak pauses", Icon: PauseCircle, title: "Streak pauses", subtitle: "Freeze streaks during outages" },
+    ],
+  },
+  {
+    group: "Community",
+    items: [
+      { id: "badges", label: "Badges", Icon: Award, title: "Badges", subtitle: "Give Bug Hunter and see who has what" },
     ],
   },
   {
@@ -298,6 +306,7 @@ function AdminContent() {
         {tab === "status" && <StatusPanel />}
         {tab === "revive" && <ReviveStreakPanel templates={templates} />}
         {tab === "pauses" && <StreakPausesPanel />}
+        {tab === "badges" && <BadgesPanel />}
         {tab === "announcement" && <AnnouncementPanel templates={templates} />}
         {tab === "images" && <ImageLibraryPanel />}
         {tab === "blog" && <BlogImagesPanel />}
