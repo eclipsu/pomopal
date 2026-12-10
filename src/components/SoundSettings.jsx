@@ -312,9 +312,7 @@ export default function SoundSettings() {
     <div className="mt-5">
       <audio ref={previewAudioRef} preload="auto" className="hidden" aria-hidden />
       <div className="h-px w-full bg-gray-200 mb-4" />
-      <h2 className="text-gray-400 text-sm font-semibold uppercase tracking-wider mb-3">
-        Sounds
-      </h2>
+      <h2 className="mb-3 text-sm font-semibold text-gray-800">Sounds</h2>
 
       <div className="space-y-5">
         <div className="space-y-5 rounded-lg border border-gray-200 p-4">

@@ -6,30 +6,17 @@ import { FiX } from "react-icons/fi";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useUser } from "@/hooks/useUser";
-import Button from "./Button";
 import axiosClient from "../utils/axios";
-import { EyeOff } from "lucide-react";
 import AvatarSettings from "./AvatarSettings";
-import ToggleGrid from "./settings/ToggleGrid";
+import ProfileCustomization from "./profile/ProfileCustomization";
 
-const FOCUS_TOGGLES = [
-  {
-    key: "hideChromeWhileFocusing",
-    title: "Hide UI while focusing",
-    hint: "Fade the nav, footer and tabs while the timer runs",
-    icon: EyeOff,
-  },
-];
-
-function SignOut({
-  setOpenSettings,
-  openSettings,
-  hideChromeWhileFocusing = false,
-  setHideChromeWhileFocusing,
-}) {
+function SignOut({ setOpenSettings, openSettings }) {
   const { user, logout } = useUser();
   const [isLoading, setIsLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
+  // True while a photo is being picked, cropped or uploaded. People used to
+  // hit the big Sign out button thinking it saved their new photo.
+  const [photoBusy, setPhotoBusy] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -100,51 +87,39 @@ function SignOut({
         <div className="my-5 h-1 w-full bg-gray-400" />
 
         <div className="-mt-5">
-          <AvatarSettings divider={false} />
+          <AvatarSettings divider={false} onActiveChange={setPhotoBusy} />
         </div>
 
-        {setHideChromeWhileFocusing ? (
-          <ToggleGrid
-            title="Focus"
-            items={FOCUS_TOGGLES}
-            values={{ hideChromeWhileFocusing }}
-            onToggle={() => setHideChromeWhileFocusing(!hideChromeWhileFocusing)}
-            columns={1}
-          />
-        ) : null}
+        <ProfileCustomization />
 
-        <div className="mb-5 mt-5 h-px w-full bg-gray-200" />
+        <div className="mb-4 mt-5 h-px w-full bg-gray-200" />
 
         {profileHref ? (
           <Link
             href={profileHref}
             onClick={() => setOpenSettings(false)}
-            className="mb-3 flex h-12 w-full items-center justify-center rounded-xl border border-gray-200 bg-gray-50 text-sm font-semibold text-gray-800 transition hover:bg-gray-100"
+            className="flex w-full items-center justify-between py-2 text-sm text-gray-800 hover:text-blue-600"
           >
-            View profile
-            {user?.username ? (
-              <span className="ml-1 font-normal text-gray-500">
-                @{user.username}
-              </span>
-            ) : null}
+            <span>
+              View profile
+              {user?.username ? (
+                <span className="ml-1 text-gray-400">@{user.username}</span>
+              ) : null}
+            </span>
+            <span aria-hidden className="text-gray-400">→</span>
           </Link>
         ) : null}
 
-        <Button
-          type="button"
-          disabled={isLoading}
-          className="h-12 w-full rounded-xl bg-blue-500 font-semibold text-white transition-all duration-200 hover:bg-blue-600"
-          onClick={handleSignout}
-        >
-          {isLoading ? (
-            <div className="flex items-center gap-2">
-              <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-              Signing out...
-            </div>
-          ) : (
-            <div className="flex items-center gap-2">Sign Out</div>
-          )}
-        </Button>
+        {photoBusy ? null : (
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={handleSignout}
+            className="mt-1 flex w-full items-center py-2 text-sm text-gray-500 transition hover:text-red-600 disabled:opacity-60"
+          >
+            {isLoading ? "Signing out…" : "Sign out"}
+          </button>
+        )}
       </div>
     </div>,
     document.body,

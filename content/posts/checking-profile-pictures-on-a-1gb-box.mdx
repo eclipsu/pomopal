@@ -1,0 +1,164 @@
+---
+title: Checking profile pictures on a 1 GB box
+description: Profiles got a bio, a status and a full-width banner. That made every upload public, so we taught the server to distrust files, shrink them, and run an NSFW model on a 1 GB Lightsail box without falling over.
+date: "2026-12-10"
+tags:
+  - engineering
+  - product
+  - learning
+---
+
+Pomopal profiles just grew up. You can write a short bio, set a status like "Locked in" that clears itself after an hour, and put a banner across the top of `/yourname`. The banner is the biggest picture of you anywhere on the site, and anyone with the link can see it.
+
+That changed what an upload is. Before, a profile photo was a 40 px circle in a friends list. Now it's a full-bleed image on a public page that students send to each other. So before shipping, I wanted three things to be true about every image we store:
+
+1. It is small, because people open profiles on campus Wi-Fi and phone data.
+2. It is safe to decode, because the file comes from a stranger and our server is the one opening it.
+3. It is safe to look at, because the page is public and a lot of our users are in high school.
+
+All of that runs on one 1 GB Lightsail instance. That constraint shaped almost every decision below.
+
+## What happens to an upload now
+
+```
+browser → multer (8 MB cap) → guard → re-encode under a byte budget
+        → NSFW check on the encoded bytes → S3 → URL on your profile
+```
+
+Every step can say no, and every no comes back as a sentence you can act on ("Banner is too small. Use at least 480×120 px."), not a 500.
+
+## Layer one: don't trust the file
+
+The browser tells us a Content-Type and the file has a name. Both are suggestions. The first thing the server does is read the first few bytes and decide for itself what the file is.
+
+```ts
+export function sniffImageFormat(buf: Buffer): ImageFormat | null {
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpeg';
+  if (buf[0] === 0x89 && buf.toString('latin1', 1, 4) === 'PNG') return 'png';
+  const gif = buf.toString('latin1', 0, 6);
+  if (gif === 'GIF87a' || gif === 'GIF89a') return 'gif';
+  if (
+    buf.toString('latin1', 0, 4) === 'RIFF' &&
+    buf.toString('latin1', 8, 12) === 'WEBP'
+  ) {
+    return 'webp';
+  }
+  return null;
+}
+```
+
+Anything else is rejected right there: SVGs (which can carry scripts), HTML renamed to `.png`, PDFs, HEIC. Then we read only the header with sharp and check it against the signature, so a PNG signature glued onto garbage fails before we decode a single pixel.
+
+The header also tells us how big the image *would* be once decoded, and that number matters more than file size. An 8000×8000 PNG of one flat colour compresses to a few hundred KB but decodes to 64 megapixels, about 256 MB of RAM. On our box, two of those at once would take the API down. So the guard refuses:
+
+- stills over 50 megapixels (default photos from every phone camera I know of fit under that),
+- any side over 10,000 px,
+- animations over 300 frames, or over 50 million pixels counting every frame,
+- banners under 480×120 and photos under 64×64, which would look broken anyway.
+
+Corrupt files get the same treatment. Every decode runs with `failOn: 'truncated'`, so a half-uploaded JPEG is rejected instead of published with a grey bottom half. A libvips error during decode becomes "looks damaged or incomplete" instead of a stack trace.
+
+The last protection is a side effect of compression: **we never store the bytes you sent.** Everything is decoded to pixels and encoded again. That strips EXIF, including the GPS coordinates phones put in photos, and it drops anything appended after the image data. A file that is both a valid GIF and something else (a "polyglot") stops being something else the moment we re-encode it.
+
+## Layer two: smaller files
+
+The old code turned stills into WebP at quality 82 and up to 2560×1440, made avatars 512×512, and stored GIF banners exactly as uploaded. That was fine, but it was sized for a layout we don't have.
+
+The banner shows 192 to 256 CSS pixels tall across the page, so 1920 px wide is plenty, even on a retina laptop. Avatars never render bigger than 128 CSS px, so 384×384 covers 3× screens. On top of sizing, each kind of image now has a **byte budget**, and the encoder walks down a quality ladder until it fits:
+
+```ts
+export const BANNER_STILL: EncodeProfile = {
+  width: 1920,
+  height: 1080,
+  fit: 'inside',
+  qualities: [80, 74, 68, 60],
+  budget: 300 * 1024,
+  effort: 5,
+};
+```
+
+Most real photos land on the first rung. The ladder exists for noisy outliers (film grain, confetti, screenshots of busy code) that would otherwise be 800 KB. We also turned on `smartSubsample`, which costs a few percent of size and keeps coloured text and UI edges from going muddy.
+
+GIFs were the interesting part. Converting them to animated WebP usually cuts them by 50 to 75%. Then I hit a 60-frame flat-colour loop that came out *twice* as big as lossy WebP, 892 KB from a 471 KB GIF. Lossy compression is built for photos. For pixel art and UI loops, palette-based formats win.
+
+My first fix was to also re-encode a GIF and keep the smaller file. It worked (475 KB), but took 9 to 12 seconds per upload. Lossless animated WebP did better on both counts: 384 KB in about one second. So the rule is: encode lossy, and only if that didn't at least halve the file, try lossless and keep whichever is smaller. Most GIFs never pay for the second pass.
+
+Here's what the new pipeline did to a handful of real uploads, compared with the old code on the same files:
+
+| Upload | Original | Banner before → after | Avatar before → after |
+| --- | --- | --- | --- |
+| 12 MP phone photo | 2.8 MB JPEG | 72 KB → 40 KB | 17 KB → 11 KB |
+| 12 MP phone photo, busier | 2.2 MB JPEG | 330 KB → 187 KB | 46 KB → 27 KB |
+| Phone screenshot | 6.9 MB PNG | 58 KB → 38 KB | 22 KB → 14 KB |
+| 4K wallpaper | 515 KB JPEG | 224 KB → 159 KB | 41 KB → 26 KB |
+| 21-frame anime GIF | 408 KB | 408 KB → 102 KB | 114 KB → 92 KB |
+| 60-frame flat-colour GIF | 471 KB | 471 KB → 384 KB | 395 KB → 330 KB |
+
+Stills come out about 30 to 45% smaller than before. The anime GIF banner, which we used to store untouched, is a quarter of its old size. Every profile view downloads these, so the savings add up quickly.
+
+## Layer three: is it okay to show?
+
+For this I used [NSFWJS](https://github.com/infinitered/nsfwjs), an open-source model from Infinite Red that sorts an image into five classes: Drawing, Hentai, Neutral, Porn and Sexy. We use its smallest model, MobileNetV2, which takes a 224×224 image and has 2.6 MB of weights.
+
+The model gives probabilities. The policy that turns them into yes or no is ours:
+
+```ts
+export const NSFW_THRESHOLDS = {
+  porn: 0.6,
+  hentai: 0.7, // anime art often scores 0.2–0.4 here, so higher
+  explicit: 0.75, // porn + hentai, for images the model can't place
+  sexy: 0.9, // swimwear lives around 0.5–0.8; only very confident calls
+};
+```
+
+Two details I care about:
+
+**We check what we publish.** The model runs on the re-encoded WebP, not the upload. Whatever passes is byte-for-byte what lands on S3, so the check can't be dodged by something that only appears after conversion.
+
+**One look isn't enough for some images.** Squashing a 16:9 banner into a 224 px square hides small details, so wide (or tall) images also get their left, middle and right squares checked. Animations get up to six frames spread from first to last. If any sample crosses a threshold, the whole image is rejected. A GIF with one bad frame is still a bad GIF.
+
+When something is blocked, you see "This image can't be used on Pomopal. Profiles are public, so keep it safe for work." The server logs the scores (not the image) so I can tune thresholds against real misses.
+
+## Fitting a neural network on a 1 GB box
+
+Pomopal's API runs in Docker on a single Lightsail instance with 1 GB of RAM, alongside its other containers. CI builds the image on GitHub's runners, so the box never compiles anything; it just pulls and restarts. The obvious way to run TensorFlow.js on a server, `@tensorflow/tfjs-node`, is a native addon that wants glibc. Our image is `node:20-alpine` (musl), and I didn't want a native build in the deploy path.
+
+So the model runs on **TensorFlow.js's WASM backend**: plain WebAssembly, no native code. Running the image we ship locally, a still banner check takes about 650 ms warm (four samples), and a single avatar sample takes about 150 ms. The pure-JavaScript CPU backend took about 1.3 s per sample, roughly 9× slower, so WASM was an easy call. Lightsail's burstable CPUs will be somewhat slower than my machine.
+
+Then came memory. My first try used the library's normal entry point, `nsfwjs.load('MobileNetV2')`. It took **7 to 9 seconds and about 430 MB** to load a 2.6 MB model. That didn't make sense, so I went digging.
+
+NSFWJS ships its weights as a JavaScript module that exports one base64 string, about 3.5 MB of text. Its loader imports that module through TypeScript's `__importStar` helper, which copies every own property of the export onto a new object. A string's own properties are its character indexes. So loading the model quietly defined about 3.5 million getters, one per character. Requiring the same file directly and handing the weights to TensorFlow.js through an in-memory handler loads in **about 1 second, with the whole Node process at about 200 MB**. It's the same model and gives the same answers.
+
+The rest of the fitting:
+
+- **The model lives in a worker thread**, so a 150 ms inference never blocks requests on the main event loop. The thread has its own heap cap. If it ever hits that cap, Node ends the thread with `ERR_WORKER_OUT_OF_MEMORY` and the API keeps serving.
+- **It loads on the first upload, not at boot**, and unloads after 10 minutes without one. People change their profile picture rarely, so for most of the day the model costs nothing. In the container, memory goes from 73 MB to about 200 MB while the model is warm and back to about 94 MB after it unloads. A cold load takes a second or two, so the app asks the server to start loading the model the moment you open the photo or banner picker. Choosing and cropping a file takes longer than that, so in practice you almost never wait for it.
+- **At most two uploads are processed at once**, and at most eight more can wait. Each one can briefly hold a lot of decoded pixels, so a burst of GIFs gets "Lots of uploads right now. Try again in a few seconds." instead of an out-of-memory crash.
+- **sharp's tile cache is capped at 16 MB** instead of the default 50 MB.
+- **The Docker image keeps only what Node loads.** NSFWJS ships three models and TensorFlow.js ships browser bundles and source maps. Pruning them after install takes the new dependencies from about 335 MB on disk to 64 MB, which is what the Lightsail box downloads on every deploy.
+
+## The compromises
+
+Some of these I'm happy with and some I'm only okay with. Here's where things stand.
+
+**It fails open.** If the model can't load or times out, the upload goes through and an error is logged. I chose this because a broken model blocking every new profile picture is a worse outcome for a small study app than a rare miss. You can flip it with `NSFW_FAIL_MODE=closed` if that changes.
+
+**The model is small, and it will be wrong sometimes.** MobileNetV2 is the least accurate of NSFWJS's three models. The biggest one is about eight times larger, and RAM is the budget we don't have. The thresholds lean towards letting borderline images through: a beach photo should not get someone's profile rejected. That means some suggestive images will pass.
+
+**There's no human in the loop yet.** No review queue, no appeals, no report button on profiles. If you think a block was wrong, the only path right now is emailing us.
+
+**Sampling is not exhaustive.** Six frames of a 300-frame GIF can miss one bad frame in between. Checking every frame would multiply the cost by fifty.
+
+**Only new uploads are checked.** Existing avatars and banners weren't rescanned, and space backgrounds don't go through this pipeline yet. Both are next.
+
+**Uploads got slower.** A photo used to save in a few hundred milliseconds. Now the server needs about a second, or three to four for a long GIF. I considered putting a job queue in front of it, but the queue worker would run on the same box with the same CPU, and a check that runs after the image goes live defeats the point. So the app is optimistic instead: your new photo or banner shows up the instant you pick it, with a small "Saving…" label. If the server says no, the old one comes back with the reason. If you close the dialog before it finishes, the result shows up as a toast.
+
+## A smaller fix in the same release
+
+People kept telling us the same thing about changing their photo: pick a file, crop it, then click the big blue button at the bottom of the account dialog to save. That button said **Sign out**. The photo had already saved when they cropped, but nothing said so, and the only obvious button looked like "done".
+
+So the crop button now says **Save photo**, the dialog says "Photo saved." when it lands, and Sign out disappears while a photo is being picked, cropped or uploaded. It's also a quiet text link now instead of the main call to action. The settings toggles got the same treatment: no more icon tiles on every row, just a label, a hint and a switch. "Hide UI while focusing" moved out of the account dialog and into Settings, next to the other focus options.
+
+## What I'd tell someone building this
+
+Treat every upload as hostile input first and a picture second. Check the bytes, bound the pixels, and re-encode everything so you only ever publish what your own encoder wrote. Moderate the output, not the input. And if your server is small, measure the library before trusting it: the biggest memory win here was a one-line change in how we read a file, not a bigger instance.

@@ -111,13 +111,28 @@ function buildGrid(activity: FocusActivity) {
     weekCount += 1;
   }
 
+  // A partial first month leaves two labels a column apart ("NovDec"); drop
+  // the earlier one, like GitHub does.
+  for (let i = 0; i < monthLabels.length; i++) {
+    if (!monthLabels[i]) continue;
+    for (let j = i + 1; j < Math.min(i + 3, monthLabels.length); j++) {
+      if (monthLabels[j]) {
+        monthLabels[i] = "";
+        break;
+      }
+    }
+  }
+
   return { cells, monthLabels, weekCount };
 }
 
 function FocusActivityGraphInner({
   activity,
+  bare = false,
 }: {
   activity: FocusActivity | null | undefined;
+  /** Drop the card chrome (border, fill, padding) for inline use. */
+  bare?: boolean;
 }) {
   const [hover, setHover] = useState<{
     date: string;
@@ -149,7 +164,13 @@ function FocusActivityGraphInner({
   const totalLabel = formatMinutes(activity.total_minutes || 0);
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-5 sm:px-5">
+    <section
+      className={
+        bare
+          ? "overflow-hidden"
+          : "overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-5 sm:px-5"
+      }
+    >
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold text-white">

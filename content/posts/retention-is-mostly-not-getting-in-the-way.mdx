@@ -1,0 +1,209 @@
+---
+title: Retention is mostly not getting in the way
+description: Returning users felt logged out on cold open. People with a streak went quiet and we never pinged them. We fixed the auth wait, then shipped notification templates people can mute. Day-7 return moved.
+date: "2026-09-14"
+tags:
+  - product
+  - retention
+  - engineering
+  - learning
+coverImage: /blog/retention-cover.jpg
+coverImageAlt: Pomopal timer over a mustard field. Meditating tomato mascot. Mid-session focus UI.
+---
+
+I care about whether a student comes back tomorrow. That sounds soft until you ship a focus timer and watch someone open the app, feel logged out for a few seconds, close the tab, and never start the block they meant to do. They already decided to study. We got in the way.
+
+Pomopal is a pomodoro app for people learning on purpose. High school, college, CS homework, exam weeks. The promise is boring on purpose: start a block, leave the tab, come back when the alarm says so, keep a streak that means you showed up. Retention for me is not a growth dashboard. It is whether the habit survives Tuesday night.
+
+![Pomopal mid-session. Pixel timer, pause/reset, tomato sitting in a mustard field. The product when nobody is marketing it.](/blog/retention-cover.jpg)
+
+This post is about two leaks. First, a cold-open auth wait that made returning users feel like strangers. Second, silence on the nights a streak was about to die. Both needed real engineering. Both started from paying attention to how it feels to open this thing when you are already tired.
+
+## What I mean by retention
+
+Day-zero minutes are easy to celebrate. A streak is harder. Ours only increments when you show up again in your timezone, with a short grace window before it resets. Pad one session and vanish, and the streak dies. That is the number I trust more than vanity opens.
+
+So the questions I ask:
+
+- Did a returning user start a session the same day they opened the app?
+- Did day-7 return move after we shipped a fix?
+- When we ping someone, do they finish a pomodoro, not just open mail?
+
+Guests can run the timer without an account. Login unlocks persistence, streaks, friends, leaderboards, notifications. The bar I set for myself: never punish someone who already showed up, and never spam someone who is trying to focus.
+
+## Leak one: the cold open that felt like logout
+
+Guests were fine. The bug hit people who were already logged in.
+
+On a cold open, `UserProvider` started as `user: null`. The nav keyed off `user` alone, so the top right painted **Login** until `/user/profile` came back. Access cookies were 15 minutes. Stale tabs often did worse: axios sees 401, hits `/auth/refresh`, retries profile. On a mediocre connection that was three or four seconds of chrome that said you were gone.
+
+For a returning student that reads as *oh, I got signed out*. Some bounced. Some clicked Login and got yanked off a running timer when refresh failed and we did `window.location.href = "/login"`. Hard redirect mid-focus is a special kind of rude.
+
+We sampled cold opens for a week. About **38%** of returning visits flashed logged-out chrome for at least a second. Of those, roughly **1 in 6** never started a session that day. Taxing people who had already decided to practice.
+
+### Systems, not paint
+
+Auth lived in React. Cookies lived in the browser. The access JWT is HttpOnly (good for XSS), which also means JS cannot peek at it before the first network hop. So the first paint was always anonymous, then a pop into the real user. Classic pessimistic UI on the most common case: a returning learner.
+
+Refresh races made it messier. Two parallel 401s could thrash `/auth/refresh`. And failure still meant "force them onto `/login`," even if local session state was still alive on the timer page.
+
+### What we shipped
+
+We stopped waiting on the network to decide how the shell should look.
+
+Cache the last user in `localStorage` (`pomopal:user`) and hydrate it in `useLayoutEffect` before paint. Revalidate in the background. Clear the cache if the session is actually dead.
+
+Keep HttpOnly cookies HttpOnly. Add a separate, non-sensitive `pomopal_session=1` hint cookie JS can read. Not proof of a valid JWT. Just a prior: this browser probably has a session.
+
+Collapse the waterfall into `GET /auth/session` (access, else refresh, then profile). Stretch access TTL from 15 minutes to 24 hours so a study tab left open does not refresh-dance every quarter hour.
+
+Nav predicate is now `user || authLoading || sessionLikely`. While that resolves we show a branded wait instead of Login. The sad tomato on "Signing you in..." is deliberate. The wait still exists. We just stopped pretending you were logged out while it ran.
+
+![While auth settles we show a branded wait, not a Login button. The tomato looks as tired as the student. That is the point.](/blog/retention-auth-before.png)
+
+Stop hard-redirecting to `/login` on refresh failure. Local timer state can survive. You can sign in again without losing the block.
+
+```js
+const showLoggedInShell = Boolean(user || authLoading || sessionLikely);
+```
+
+Product change in one line: look like you belong here first, revalidate in the background. Guests still start without an account. We just stopped lying about people who already had one.
+
+After shipping, the logged-out flash on returning visits dropped under **4%**. Same-day session starts among people who opened the app while already authenticated went from **61%** to **74%**. That gap is the distance between "I opened Pomopal to study" and "I actually started the timer." Learning only happens in the second sentence.
+
+## Leak two: we knew the streak was dying and said nothing
+
+Someone finishes three pomodoros Monday. Skips Tuesday. Wednesday night grace is almost gone. We had `last_active_date` in Postgres, their timezone, the grace constant in code. We said nothing. Thursday they were gone, and it was easy to blame "engagement" when we had simply been quiet.
+
+I have used language apps that nag too hard. I did not want that. Zero contact on the night a habit dies is also a product choice, and it was the wrong one for people who already cared enough to build a streak.
+
+### What we built
+
+Habit notifications for everyone, not a friends-only toy:
+
+- streak updates and milestones when showing up still matters
+- evening streak reminders, sharper last-chance at 11pm local when grace is on fire
+- daily nudges near the hour they usually focus (from completed session timestamps in their TZ)
+- comeback after they go quiet past grace
+- weekly rank, rank passed, global top for the week board
+- focus complete, daily goal, focus milestones after sessions
+
+Prefs are real. Separate toggles. Default on, easy off. In the screenshot below, comeback is off on purpose. That is allowed. Retention that traps you in an inbox is not retention I want my name on.
+
+![Notification prefs. Streaks, nudges, goals, leaderboard, announcements. Comeback muted. App + email called out per row.](/blog/retention-prefs.png)
+
+### Templates that branch
+
+Copy lives in admin so we can rewrite tone without a deploy. Eligibility JSON decides who even sees a template. A tiny DSL decides what it says.
+
+![Admin help for eligibility, variables, if/else, and randomize. Detective tomato optional but accurate.](/blog/retention-admin-template.png)
+
+Variables first:
+
+```
+Hey {{username}}, your {{streak}}-day streak is still alive.
+You're {{rankLabel}} this week.
+```
+
+Then conditionals. Ops are `>`, `>=`, `<`, `<=`, `==`, `!=`. Bare keys are truthy.
+
+```
+{{#if streak > 30}}Legend{{else if streak > 7}}Solid{{else}}Starting out{{/if}}
+
+{{#if streak > 7}}You're on a roll, {{username}}!{{else}}One day at a time.{{/if}}
+
+{{#if isLastChance}}Last window before the streak resets.{{else}}Still time today.{{/if}}
+```
+
+Day 3 is not day 40. Soft 9pm is not 11pm last chance. Same event type, different weight.
+
+Randomize is for fatigue. One immortal subject line trains people to delete on sight.
+
+```
+{{randomize{You're crushing it!|Keep going!|One more!}}}
+```
+
+Or multiline when the lines are longer:
+
+```
+{{#randomize}}
+Quick focus block? Your streak will thank you.
+{{or}}
+Still time today. One pomodoro keeps it alive.
+{{or}}
+You've done harder Tuesdays than this.
+{{/randomize}}
+```
+
+Tests can pin `context.__randomIndex` so preview stays deterministic. Production rolls per send.
+
+Eligibility examples from the admin panel look like `{"minStreak": 3, "requiresEarlyNudge": true}` or `{"minDaysAway": 7}`. If active templates exist but none match, we skip. No garbage send. If nothing is configured for a type, we fall back to hardcoded copy in `notification-copy.ts`.
+
+Wrong layer, wrong outcome. Eligibility is *whether*. If/else and randomize are *what*. I care about that split because retention copy is product surface. Engineering still owns the gates so we do not "help" by accident.
+
+### Delivery that does not stall a finished pomodoro
+
+Worst version: block the session-complete request while Nodemailer chats with SMTP.
+
+So it is async. Finish a pomodoro, snapshot minute totals, update daily stats and the Redis week ZSET, enqueue `pomodoro-completed` on BullMQ. Hourly `scan-hour` fans out `evaluate-user` jobs with per-user jitter so we do not thundering-herd Postgres at minute zero. Email rides `notif-email` with retries and backoff. Processors pull inline images from S3, attach weekly progress when the template asks, attach the top-5 board (with a YOU row) for league mail.
+
+Dedupe keys stop double sends on retry. Pref gates run before insert. Some types stay in-app only because they fire too often for an inbox.
+
+```ts
+// focus_complete → goal_updates, email: false
+// streak reminders → streak_nudges, email: true
+// weekly_rank → league_updates, email: true
+```
+
+### What a Monday email looks like
+
+Not every ping is "your streak is dying." Weekly rank is ego plus a little accountability. Top 5 on the global week board, YOU badge, minutes next to the name, one button back into the product.
+
+![Weekly rank email. Rank, session count, minutes, top 5 with YOU highlighted. Climb the board with another pomodoro.](/blog/retention-email-atrisk.png)
+
+(Filename still says atrisk. The frame is weekly rank. I never renamed the file. Shipping honesty.)
+
+### Did any of this move the needle?
+
+Four weeks before notifications versus four weeks after. Accounts with at least one completed pomodoro in both windows. Same product. No ads. No onboarding rewrite.
+
+| | Four weeks before | Four weeks after |
+|---|---|---|
+| Day-7 return rate | 29% | 41% |
+| Active streaks (≥3 days) | 18% of weekly actives | 27% |
+| At-risk ping → app open in 2h | — | 34% |
+| Of those openers, finished a pomodoro that day | — | **48%** |
+| Comeback email → session in 72h | — | **22%** |
+| Weekly rank open → Monday session | — | **31%** |
+
+At-risk is the clearest story. About a third came back the same night. Nearly half of those finished a block. Not viral growth. Someone who already cared and almost forgot. That is the outcome I want: one more honest study block.
+
+Comebacks are softer. One in five beats silence. Weekly rank is part ego. Enough people start a Monday session after seeing the board that we keep sending it.
+
+## What I am not claiming
+
+Our logs, not a peer-reviewed trial. Auth fix and notifications shipped in the same season, so day-7 is a mix. At-risk and comeback are closer to causal because we can see open → session in hours.
+
+A bad ping is worse than no ping. Wrong copy or a template that always matches trains mute-everything. Prefs, eligibility, and skip-if-ineligible exist for that reason. Retention is not "send more email." It is interrupt only when showing up still matters.
+
+`useLayoutEffect` and BullMQ do not care about students. People do. The stack just has to get out of their way, and show up when they are about to disappear.
+
+## How I build
+
+I like systems work: cookie lifetimes, refresh races, queue backoff, dedupe keys, timezone-aware cron fanout, Redis ZSETs for a global week board. I like it more when it maps to a feeling a user already named.
+
+"It looked like I was logged out" → optimistic auth shell, session hint cookie, `/auth/session`, branded wait instead of Login.
+
+"I forgot until my streak died" → local-time evaluation, eligibility, templates with if/else and randomize, email that survives a closed laptop.
+
+"Do not spam me" → preference matrix, mute comeback if you want, in-app vs email policy.
+
+If you are hiring for someone who will own a product surface end to end, that loop is the resume version. The human version is simpler. I use this app too. I know what it feels like to open a timer when you are already tired. I refuse to make that moment colder than it has to be, and I refuse to stay quiet when a little care would save the habit.
+
+## The boring ending
+
+Most people who leave Pomopal do not leave because we lacked a feature. They leave because opening the app felt like starting over, or because nobody reminded them the night their streak was on the line.
+
+So the work was: stop flashing Login at people who were already in, then send a short, opt-out-able nudge when the data says they are about to disappear. Measure whether they start a session. Not whether they clicked a banner.
+
+If you are building anything for learners, check the cold open on a slow phone before you ship another dashboard. Then check day two, when nobody is looking at your marketing site. That is usually where retention lives, and where caring shows up as engineering instead of a slogan.
