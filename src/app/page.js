@@ -1238,8 +1238,6 @@ function HomeContent() {
               spaceSettingsOpen={sidebarOpen}
               pageFullscreen={pageFullscreen}
               onTogglePageFullscreen={togglePageFullscreen}
-              hideChromeWhileFocusing={hideChromeWhileFocusing}
-              setHideChromeWhileFocusing={setHideChromeWhileFocusing}
             />
           </div>
 

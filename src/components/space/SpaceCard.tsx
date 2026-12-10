@@ -140,15 +140,6 @@ export function SpacesPageShell({
             "radial-gradient(900px 420px at 15% -10%, rgba(59,130,246,0.22), transparent 60%), radial-gradient(700px 380px at 90% 0%, rgba(37,99,235,0.12), transparent 55%), linear-gradient(180deg, #0b1220 0%, #070b14 45%, #060911 100%)",
         }}
       />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-[0.035]"
-        style={{
-          backgroundImage:
-            "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
-        }}
-      />
-
       <header className="relative border-b border-white/10">
         <div className="mx-auto flex max-w-6xl items-end justify-between gap-4 px-5 py-8 sm:px-8 sm:py-10">
           <div className="min-w-0">

@@ -11,6 +11,20 @@ import { TIMER_STYLES } from "@/lib/timerStyles";
 import TimerStyleIcon from "@/components/timer/TimerStyleIcon";
 import { DEFAULT_LONG_BREAK_INTERVAL } from "@/lib/pomodoroCycle";
 import { CLOCK_FORMATS } from "@/lib/uiPreferences";
+import ToggleGrid, { Switch } from "@/components/settings/ToggleGrid";
+
+const FOCUS_TOGGLES = [
+  {
+    key: "hideChromeWhileFocusing",
+    title: "Hide UI while focusing",
+    hint: "Fade the nav, footer and tabs while the timer runs",
+  },
+  {
+    key: "hideFooter",
+    title: "Hide footer",
+    hint: "Keep the footer hidden on the timer page",
+  },
+];
 
 function ModelSettings({
   pomodoro,
@@ -223,7 +237,7 @@ function ModelSettings({
 
           <div className="mt-5">
             <div className="h-px w-full bg-gray-200 mb-4" />
-            <h2 className="text-sm font-medium text-gray-700">Timer style</h2>
+            <h2 className="text-sm font-semibold text-gray-800">Timer style</h2>
             {spaceTimerStyle && (
               <p className="mt-1 text-xs text-gray-400">
                 Your current space sets its own style. This is used everywhere else.
@@ -250,27 +264,21 @@ function ModelSettings({
               ))}
             </div>
 
-            <label className="mt-4 flex items-center justify-between gap-4 cursor-pointer">
-              <span className="text-sm font-medium text-gray-700">Show end time</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={showEndTime}
-                onClick={() => setShowEndTime?.(!showEndTime)}
-                className={`relative h-5 w-10 shrink-0 rounded-full transition-colors ${
-                  showEndTime ? "bg-blue-500" : "bg-gray-300"
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                    showEndTime ? "translate-x-5" : "translate-x-0"
-                  }`}
-                />
-              </button>
-            </label>
-            <p className="mt-1 text-xs text-gray-400">
-              Shows when the timer will finish, like 1:32 PM.
-            </p>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showEndTime}
+              onClick={() => setShowEndTime?.(!showEndTime)}
+              className="mt-4 flex w-full items-center justify-between gap-4 text-left"
+            >
+              <span>
+                <span className="block text-sm text-gray-800">Show end time</span>
+                <span className="block text-xs text-gray-400">
+                  Shows when the timer will finish, like 1:32 PM.
+                </span>
+              </span>
+              <Switch on={showEndTime} />
+            </button>
 
             {showEndTime && (
               <div className="mt-3 flex items-center justify-between gap-4">
@@ -304,57 +312,18 @@ function ModelSettings({
 
           <SoundSettings />
 
-          <div className="mt-5">
-            <div className="h-px w-full bg-gray-200 mb-4" />
-            {/* Logged-in users find this in the account dialog instead. */}
-            {!user && (
-              <label className="flex items-center justify-between gap-4 cursor-pointer">
-                <span className="text-sm font-medium text-gray-700">
-                  Hide UI while focusing
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={hideChromeWhileFocusing}
-                  onClick={() =>
-                    setHideChromeWhileFocusing?.(!hideChromeWhileFocusing)
-                  }
-                  className={`relative h-5 w-10 shrink-0 rounded-full transition-colors ${
-                    hideChromeWhileFocusing ? "bg-blue-500" : "bg-gray-300"
-                  }`}
-                >
-                  <span
-                    className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                      hideChromeWhileFocusing ? "translate-x-5" : "translate-x-0"
-                    }`}
-                  />
-                </button>
-              </label>
-            )}
-            <label className={`${user ? "" : "mt-3 "}flex items-center justify-between gap-4 cursor-pointer`}>
-              <span className="text-sm font-medium text-gray-700">
-                Hide footer
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={hideFooter}
-                onClick={() => setHideFooter?.(!hideFooter)}
-                className={`relative h-5 w-10 shrink-0 rounded-full transition-colors ${
-                  hideFooter ? "bg-blue-500" : "bg-gray-300"
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                    hideFooter ? "translate-x-5" : "translate-x-0"
-                  }`}
-                />
-              </button>
-            </label>
-            <p className="mt-1 text-xs text-gray-400">
-              Keeps the footer hidden on the timer page until you turn this off.
-            </p>
-          </div>
+          <ToggleGrid
+            title="Focus"
+            items={FOCUS_TOGGLES}
+            values={{ hideChromeWhileFocusing, hideFooter }}
+            onToggle={(key) => {
+              if (key === "hideChromeWhileFocusing") {
+                setHideChromeWhileFocusing?.(!hideChromeWhileFocusing);
+              } else {
+                setHideFooter?.(!hideFooter);
+              }
+            }}
+          />
 
           {user && <PrivacySettings />}
           {user && <NotificationSettings />}

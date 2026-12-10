@@ -16,6 +16,8 @@ export default function ProfilePictureUploader({
   onChange,
   disabled = false,
   label = "Choose Photo",
+  onEditingChange,
+  onPick,
 }) {
   const inputId = useId();
   const [imageSrc, setImageSrc] = useState(null);
@@ -24,13 +26,18 @@ export default function ProfilePictureUploader({
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
-  const [croppedPreview, setCroppedPreview] = useState(null);
   const [editing, setEditing] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [sourceFile, setSourceFile] = useState(null);
+  const isGif = sourceFile?.type === "image/gif";
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    onEditingChange?.(editing);
+  }, [editing, onEditingChange]);
 
   const onCropComplete = useCallback((_, croppedPixels) => {
     setCroppedAreaPixels(croppedPixels);
@@ -45,10 +52,10 @@ export default function ProfilePictureUploader({
     if (!file || disabled) return;
 
     const url = URL.createObjectURL(file);
+    setSourceFile(file);
     if (selectedFileURL) URL.revokeObjectURL(selectedFileURL);
     setSelectedFileURL(url);
     setImageSrc(url);
-    setCroppedPreview(null);
     setCrop({ x: 0, y: 0 });
     setZoom(1);
     setRotation(0);
@@ -57,6 +64,19 @@ export default function ProfilePictureUploader({
 
   const handleCrop = async () => {
     if (!imageSrc || !croppedAreaPixels) return;
+    if (isGif) {
+      // Canvas would flatten the animation; let the server crop every frame.
+      // The parent previews the GIF until the server's cropped copy arrives.
+      setSelectedFileURL(null);
+      setEditing(false);
+      onChange?.(sourceFile, {
+        x: Math.round(croppedAreaPixels.x),
+        y: Math.round(croppedAreaPixels.y),
+        w: Math.round(croppedAreaPixels.width),
+        h: Math.round(croppedAreaPixels.height),
+      });
+      return;
+    }
     try {
       const croppedImage = await getCroppedImg(
         imageSrc,
@@ -64,9 +84,6 @@ export default function ProfilePictureUploader({
         rotation,
       );
       if (!croppedImage) return;
-      const previewUrl = URL.createObjectURL(croppedImage);
-      if (croppedPreview) URL.revokeObjectURL(croppedPreview);
-      setCroppedPreview(previewUrl);
       setEditing(false);
 
       const finalImage = new File([croppedImage], "profile.jpg", {
@@ -81,11 +98,12 @@ export default function ProfilePictureUploader({
   useEffect(() => {
     return () => {
       if (selectedFileURL) URL.revokeObjectURL(selectedFileURL);
-      if (croppedPreview) URL.revokeObjectURL(croppedPreview);
     };
-  }, [selectedFileURL, croppedPreview]);
+  }, [selectedFileURL]);
 
-  const previewSrc = croppedPreview || selectedFileURL || currentAvatarUrl;
+  // The parent decides what to show: the new photo while it's saving, then
+  // the server's copy. A rejected upload never lingers here.
+  const previewSrc = currentAvatarUrl;
 
   const cropModal =
     mounted &&
@@ -114,7 +132,7 @@ export default function ProfilePictureUploader({
                 image={imageSrc}
                 crop={crop}
                 zoom={zoom}
-                rotation={rotation}
+                rotation={isGif ? 0 : rotation}
                 aspect={1}
                 onCropChange={setCrop}
                 onZoomChange={setZoom}
@@ -135,7 +153,7 @@ export default function ProfilePictureUploader({
                   onChange={(e) => setZoom(Number(e.target.value))}
                 />
               </div>
-              <div className="flex items-center gap-2">
+              <div className={`flex items-center gap-2 ${isGif ? "hidden" : ""}`}>
                 <label className="text-sm text-gray-700">Rotate</label>
                 <input
                   type="range"
@@ -160,7 +178,7 @@ export default function ProfilePictureUploader({
                 onClick={handleCrop}
                 className="rounded bg-blue-600 px-3 py-1 text-sm text-white hover:bg-blue-700"
               >
-                Crop
+                Save photo
               </button>
             </div>
           </motion.div>
@@ -206,6 +224,7 @@ export default function ProfilePictureUploader({
         type="file"
         accept="image/jpeg,image/png,image/webp,image/gif"
         onChange={handleFileSelect}
+        onClick={onPick}
         className="hidden"
         disabled={disabled}
       />
