@@ -13,6 +13,7 @@ import { useWeeklyAnalytics } from "@/hooks/useWeeklyAnalytics";
 import { useAllTimeFocus } from "@/hooks/useAllTimeFocus";
 import { useSessionNameBreakdown } from "@/hooks/useSessionNameBreakdown";
 import { useGlobalLeaderboard } from "@/hooks/useGlobalLeaderboard";
+import Badges from "@/components/badges/Badges";
 import { usePrivacy } from "@/hooks/usePrivacy";
 import { getWeekRange, datesInRange, todayYmdInTz } from "@/lib/weekDates";
 import { STYLES } from "@/components/StreakIndicator";
@@ -695,25 +696,23 @@ function ModelStatistics({ setOpenSettings, openSettings }) {
                       entry.name?.[0]?.toUpperCase()
                     )}
                   </div>
-                  {entry.username ? (
-                    <Link
-                      href={`/${entry.username}`}
-                      onClick={() => setOpenSettings(false)}
-                      className="flex-1 truncate text-sm text-gray-700 hover:text-indigo-600 hover:underline"
-                    >
-                      {entry.name}
-                      {isSelf ? (
-                        <span className="text-indigo-400 text-[10px] ml-1.5 no-underline">you</span>
-                      ) : null}
-                    </Link>
-                  ) : (
-                    <span className="flex-1 truncate text-sm text-gray-700">
-                      {entry.name}
-                      {isSelf ? (
-                        <span className="text-indigo-400 text-[10px] ml-1.5">you</span>
-                      ) : null}
-                    </span>
-                  )}
+                  <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                    {entry.username ? (
+                      <Link
+                        href={`/${entry.username}`}
+                        onClick={() => setOpenSettings(false)}
+                        className="truncate text-sm text-gray-700 hover:text-indigo-600 hover:underline"
+                      >
+                        {entry.name}
+                      </Link>
+                    ) : (
+                      <span className="truncate text-sm text-gray-700">{entry.name}</span>
+                    )}
+                    <Badges badges={entry.badges} size="sm" limit={3} />
+                    {isSelf ? (
+                      <span className="shrink-0 text-[10px] text-indigo-400">you</span>
+                    ) : null}
+                  </div>
                   <span className="text-xs tabular-nums text-gray-500 shrink-0">
                     {formatMinutes(entry.focus_minutes)}
                   </span>

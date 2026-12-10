@@ -3,6 +3,7 @@ import { User } from "lucide-react";
 import { SpaceCard } from "@/components/space/SpaceCard";
 import { FocusActivityGraph } from "@/components/space/FocusActivityGraph";
 import ProfileStatusBubble from "@/components/profile/ProfileStatusBubble";
+import Badges from "@/components/badges/Badges";
 import {
   fetchPublicProfile,
   privateProfileMetadata,
@@ -145,9 +146,12 @@ export default async function UserProfilePage({ params }) {
             </span>
           )}
 
-          <h1 className="mt-4 text-3xl font-bold tracking-tight text-white">
-            {displayName}
-          </h1>
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="text-3xl font-bold tracking-tight text-white">
+              {displayName}
+            </h1>
+            <Badges badges={profile.badges} />
+          </div>
           <p className="mt-1 text-sm text-white/45">
             @{profile.username}
             {joined ? <> · joined {joined}</> : null}
